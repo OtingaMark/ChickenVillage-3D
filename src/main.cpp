@@ -100,6 +100,9 @@ GLuint createShaderProgram()
 
 int main()
 {
+    // Force GLFW to use X11 instead of Wayland
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+
     // 1. Initialize GLFW
     if (!glfwInit())
     {
@@ -125,14 +128,46 @@ int main()
 
     glfwMakeContextCurrent(window);
 
-    // 3. Initialize GLEW
-    if (glewInit() != GLEW_OK)
-    {
-        std::cerr << "Failed to initialize GLEW\n";
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return -1;
-    }
+    const GLubyte* version = glGetString(GL_VERSION);
+
+if (version == nullptr)
+{
+    std::cerr << "OpenGL context is not available\n";
+}
+else
+{
+    std::cout << "OpenGL context: " << version << '\n';
+}
+
+
+// 3. Initialize GLEW
+glewExperimental = GL_TRUE;
+
+GLenum glewStatus = glewInit();
+
+if (glewStatus != GLEW_OK)
+{
+    std::cerr << "GLEW initialization failed.\n";
+
+    std::cerr << "Error code: "
+              << static_cast<unsigned int>(glewStatus)
+              << '\n';
+
+    std::cerr << "Error description: "
+              << glewGetErrorString(glewStatus)
+              << '\n';
+
+    glfwDestroyWindow(window);
+    glfwTerminate();
+    return -1;
+}
+
+std::cout << "OpenGL Version: "
+          << glGetString(GL_VERSION) << '\n';
+
+std::cout << "OpenGL Renderer: "
+          << glGetString(GL_RENDERER) << '\n';
+
 
     // 4. Enable depth testing
     glEnable(GL_DEPTH_TEST);
