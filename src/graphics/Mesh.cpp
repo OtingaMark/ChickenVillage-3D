@@ -1,0 +1,118 @@
+#include "graphics/Mesh.h"
+
+#include <cstddef>
+#include <iostream>
+
+Mesh::Mesh(
+    const std::vector<Vertex>& vertices,
+    const std::vector<unsigned int>& indices
+)
+    : VAO(0),
+      VBO(0),
+      EBO(0),
+      indexCount(static_cast<unsigned int>(indices.size()))
+{
+    if (vertices.empty() || indices.empty())
+    {
+        std::cerr << "Cannot create mesh with empty geometry.\n";
+        return;
+    }
+
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glGenBuffers(1, &EBO);
+
+    glBindVertexArray(VAO);
+
+    // Upload vertex data
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        vertices.size() * sizeof(Vertex),
+        vertices.data(),
+        GL_STATIC_DRAW
+    );
+
+    // Upload index data
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
+    glBufferData(
+        GL_ELEMENT_ARRAY_BUFFER,
+        indices.size() * sizeof(unsigned int),
+        indices.data(),
+        GL_STATIC_DRAW
+    );
+
+    setupMesh();
+
+    glBindVertexArray(0);
+}
+
+void Mesh::setupMesh()
+{
+    // Position: location 0
+    glVertexAttribPointer(
+        0,
+        3,
+        GL_FLOAT,
+        GL_FALSE,
+        sizeof(Vertex),
+        reinterpret_cast<void*>(offsetof(Vertex, position))
+    );
+
+    glEnableVertexAttribArray(0);
+
+    // Colour: location 1
+    glVertexAttribPointer(
+        1,
+        3,
+        GL_FLOAT,
+        GL_FALSE,
+        sizeof(Vertex),
+        reinterpret_cast<void*>(offsetof(Vertex, color))
+    );
+
+    glEnableVertexAttribArray(1);
+
+    // Normal: location 2
+    glVertexAttribPointer(
+        2,
+        3,
+        GL_FLOAT,
+        GL_FALSE,
+        sizeof(Vertex),
+        reinterpret_cast<void*>(offsetof(Vertex, normal))
+    );
+
+    glEnableVertexAttribArray(2);
+}
+
+Mesh::~Mesh()
+{
+    if (EBO != 0)
+        glDeleteBuffers(1, &EBO);
+
+    if (VBO != 0)
+        glDeleteBuffers(1, &VBO);
+
+    if (VAO != 0)
+        glDeleteVertexArrays(1, &VAO);
+}
+
+void Mesh::draw() const
+{
+    if (VAO == 0 || indexCount == 0)
+        return;
+
+    glBindVertexArray(VAO);
+
+    glDrawElements(
+        GL_TRIANGLES,
+        static_cast<GLsizei>(indexCount),
+        GL_UNSIGNED_INT,
+        nullptr
+    );
+
+    glBindVertexArray(0);
+}

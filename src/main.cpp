@@ -1,350 +1,456 @@
 
 #include <iostream>
-#include <cmath>
+#include <vector>
 
+// OpenGL and window management libraries
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
+// GLM libraries for 3D mathematics and transformations
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
 
-// Vertex Shader
+// Our project modules
+#include "core/Window.h"
+#include "core/Shader.h"
+#include "graphics/Camera.h"
+#include "graphics/Mesh.h"
+
+// ======================================================
+// VERTEX SHADER
+// Processes each vertex and passes its information
+// to the fragment shader for lighting calculations.
+// ======================================================
+
 const char* vertexShaderSource = R"(
 #version 330 core
 
+// Vertex attributes stored in our Mesh objects
 layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec3 aColor;
+layout (location = 2) in vec3 aNormal;
 
+// Information passed to the fragment shader
+out vec3 FragPos;
+out vec3 Normal;
 out vec3 vertexColor;
 
+// Transformation matrices
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
 
 void main()
 {
-    gl_Position = projection * view * model
-                  * vec4(aPos, 1.0);
+    // Transform the vertex position into world coordinates
+    vec4 worldPosition = model * vec4(aPos, 1.0);
 
+    FragPos = worldPosition.xyz;
+
+    // Transform the normal correctly when the object rotates
+    Normal = mat3(transpose(inverse(model))) * aNormal;
+
+    // Pass the original vertex colour to the fragment shader
     vertexColor = aColor;
+
+    // Calculate the final position of the vertex on screen
+    gl_Position = projection * view * worldPosition;
 }
 )";
 
-// Fragment Shader
+// ======================================================
+// FRAGMENT SHADER
+// Calculates how light interacts with the cube's surfaces.
+//
+// We use the Phong lighting model:
+// 1. Ambient lighting
+// 2. Diffuse lighting
+// 3. Specular lighting
+// ======================================================
+
 const char* fragmentShaderSource = R"(
 #version 330 core
 
+// Information received from the vertex shader
+in vec3 FragPos;
+in vec3 Normal;
 in vec3 vertexColor;
+
 out vec4 FragColor;
+
+// Light properties
+uniform vec3 lightPos;
+uniform vec3 lightColor;
+
+// Camera position
+uniform vec3 viewPos;
+
+// Lighting intensity controls
+uniform float ambientStrength;
+uniform float specularStrength;
+uniform float shininess;
 
 void main()
 {
-    FragColor = vec4(vertexColor, 1.0);
+    // Normalize the surface normal for accurate calculations
+    vec3 norm = normalize(Normal);
+
+    // Calculate the direction from the surface to the light
+    vec3 lightDirection = normalize(lightPos - FragPos);
+
+    // Calculate the direction from the surface to the camera
+    vec3 viewDirection = normalize(viewPos - FragPos);
+
+    // --------------------------------------------------
+    // 1. AMBIENT LIGHTING
+    // Provides general illumination to every surface.
+    // This prevents surfaces from becoming completely dark.
+    // --------------------------------------------------
+
+    vec3 ambient = ambientStrength * lightColor;
+
+    // --------------------------------------------------
+    // 2. DIFFUSE LIGHTING
+    // Surfaces facing the light receive more illumination.
+    // Surfaces facing away receive less illumination.
+    // --------------------------------------------------
+
+    float diffuseFactor = max(
+        dot(norm, lightDirection),
+        0.0
+    );
+
+    vec3 diffuse = diffuseFactor * lightColor;
+
+    // --------------------------------------------------
+    // 3. SPECULAR LIGHTING
+    // Creates highlights where light reflects towards
+    // the camera, giving surfaces a more realistic look.
+    // --------------------------------------------------
+
+    vec3 reflectionDirection = reflect(
+        -lightDirection,
+        norm
+    );
+
+    float specularFactor = pow(
+        max(dot(viewDirection, reflectionDirection), 0.0),
+        shininess
+    );
+
+    vec3 specular = specularStrength *
+                    specularFactor *
+                    lightColor;
+
+    // --------------------------------------------------
+    // 4. COMBINE THE LIGHTING COMPONENTS
+    // Preserve the original object colours while adding
+    // lighting and highlights.
+    // --------------------------------------------------
+
+    vec3 result =
+        (ambient + diffuse) * vertexColor
+        + specular;
+
+    // Keep the final colour within the displayable range
+    result = clamp(result, 0.0, 1.0);
+
+    FragColor = vec4(result, 1.0);
 }
 )";
 
-// Compile a shader
-GLuint compileShader(GLenum type, const char* source)
-{
-    GLuint shader = glCreateShader(type);
-
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-
-    GLint success;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-
-    if (!success)
-    {
-        char infoLog[512];
-        glGetShaderInfoLog(shader, 512, nullptr, infoLog);
-        std::cerr << "Shader compilation error:\n"
-                  << infoLog << '\n';
-    }
-
-    return shader;
-}
-
-// Create and link the shader program
-GLuint createShaderProgram()
-{
-    GLuint vertexShader =
-        compileShader(GL_VERTEX_SHADER, vertexShaderSource);
-
-    GLuint fragmentShader =
-        compileShader(GL_FRAGMENT_SHADER, fragmentShaderSource);
-
-    GLuint shaderProgram = glCreateProgram();
-
-    glAttachShader(shaderProgram, vertexShader);
-    glAttachShader(shaderProgram, fragmentShader);
-    glLinkProgram(shaderProgram);
-
-    GLint success;
-    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
-
-    if (!success)
-    {
-        char infoLog[512];
-        glGetProgramInfoLog(shaderProgram, 512, nullptr, infoLog);
-        std::cerr << "Shader linking error:\n"
-                  << infoLog << '\n';
-    }
-
-    glDeleteShader(vertexShader);
-    glDeleteShader(fragmentShader);
-
-    return shaderProgram;
-}
+// ======================================================
+// MAIN APPLICATION
+// Creates the window, camera, shader, mesh and lighting.
+// ======================================================
 
 int main()
 {
-    // Force GLFW to use X11 instead of Wayland
-    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+    // --------------------------------------------------
+    // 1. CREATE THE APPLICATION WINDOW
+    // --------------------------------------------------
 
-    // 1. Initialize GLFW
-    if (!glfwInit())
-    {
-        std::cerr << "Failed to initialize GLFW\n";
-        return -1;
-    }
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-    // 2. Create the window
-    GLFWwindow* window = glfwCreateWindow(
-        1000, 700, "Chicken Village - 3D Cube", nullptr, nullptr
+    Window window(
+        1000,
+        700,
+        "Chicken Village - Lighting Test"
     );
 
-    if (!window)
+    // Stop if the window or OpenGL initialization fails
+    if (!window.initialize())
     {
-        std::cerr << "Failed to create window\n";
-        glfwTerminate();
+        std::cerr << "Failed to initialize application window.\n";
         return -1;
     }
 
-    glfwMakeContextCurrent(window);
-
-    const GLubyte* version = glGetString(GL_VERSION);
-
-if (version == nullptr)
-{
-    std::cerr << "OpenGL context is not available\n";
-}
-else
-{
-    std::cout << "OpenGL context: " << version << '\n';
-}
-
-
-// 3. Initialize GLEW
-glewExperimental = GL_TRUE;
-
-GLenum glewStatus = glewInit();
-
-if (glewStatus != GLEW_OK)
-{
-    std::cerr << "GLEW initialization failed.\n";
-
-    std::cerr << "Error code: "
-              << static_cast<unsigned int>(glewStatus)
-              << '\n';
-
-    std::cerr << "Error description: "
-              << glewGetErrorString(glewStatus)
-              << '\n';
-
-    glfwDestroyWindow(window);
-    glfwTerminate();
-    return -1;
-}
-
-std::cout << "OpenGL Version: "
-          << glGetString(GL_VERSION) << '\n';
-
-std::cout << "OpenGL Renderer: "
-          << glGetString(GL_RENDERER) << '\n';
-
-
-    // 4. Enable depth testing
+    // Enable depth testing so closer surfaces hide
+    // surfaces that are behind them.
     glEnable(GL_DEPTH_TEST);
 
-    // 5. Define cube vertices
-    // Each vertex has position (x,y,z) and colour (r,g,b).
+    // --------------------------------------------------
+    // 2. CREATE THE SHADER PROGRAM
+    // --------------------------------------------------
 
-    float vertices[] = {
-        // Front face - red
-        -0.5f,-0.5f, 0.5f,  1,0,0,
-         0.5f,-0.5f, 0.5f,  1,0,0,
-         0.5f, 0.5f, 0.5f,  1,0,0,
-        -0.5f, 0.5f, 0.5f,  1,0,0,
-
-        // Back face - green
-        -0.5f,-0.5f,-0.5f,  0,1,0,
-         0.5f,-0.5f,-0.5f,  0,1,0,
-         0.5f, 0.5f,-0.5f,  0,1,0,
-        -0.5f, 0.5f,-0.5f,  0,1,0,
-
-        // Left face - blue
-        -0.5f,-0.5f,-0.5f,  0,0,1,
-        -0.5f,-0.5f, 0.5f,  0,0,1,
-        -0.5f, 0.5f, 0.5f,  0,0,1,
-        -0.5f, 0.5f,-0.5f,  0,0,1,
-
-        // Right face - yellow
-         0.5f,-0.5f,-0.5f,  1,1,0,
-         0.5f,-0.5f, 0.5f,  1,1,0,
-         0.5f, 0.5f, 0.5f,  1,1,0,
-         0.5f, 0.5f,-0.5f,  1,1,0,
-
-        // Top face - purple
-        -0.5f, 0.5f,-0.5f,  1,0,1,
-         0.5f, 0.5f,-0.5f,  1,0,1,
-         0.5f, 0.5f, 0.5f,  1,0,1,
-        -0.5f, 0.5f, 0.5f,  1,0,1,
-
-        // Bottom face - cyan
-        -0.5f,-0.5f,-0.5f,  0,1,1,
-         0.5f,-0.5f,-0.5f,  0,1,1,
-         0.5f,-0.5f, 0.5f,  0,1,1,
-        -0.5f,-0.5f, 0.5f,  0,1,1
-    };
-
-    // 6 faces, 2 triangles per face
-    unsigned int indices[] = {
-         0,1,2,  2,3,0,
-         4,5,6,  6,7,4,
-         8,9,10, 10,11,8,
-        12,13,14, 14,15,12,
-        16,17,18, 18,19,16,
-        20,21,22, 22,23,20
-    };
-
-    // 6. Create VAO, VBO and EBO
-    GLuint VAO, VBO, EBO;
-
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glGenBuffers(1, &EBO);
-
-    glBindVertexArray(VAO);
-
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(
-        GL_ARRAY_BUFFER, sizeof(vertices),
-        vertices, GL_STATIC_DRAW
+    Shader shader(
+        vertexShaderSource,
+        fragmentShaderSource
     );
 
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(
-        GL_ELEMENT_ARRAY_BUFFER, sizeof(indices),
-        indices, GL_STATIC_DRAW
-    );
-
-    // Position attribute
-    glVertexAttribPointer(
-        0, 3, GL_FLOAT, GL_FALSE,
-        6 * sizeof(float), (void*)0
-    );
-    glEnableVertexAttribArray(0);
-
-    // Colour attribute
-    glVertexAttribPointer(
-        1, 3, GL_FLOAT, GL_FALSE,
-        6 * sizeof(float),
-        (void*)(3 * sizeof(float))
-    );
-    glEnableVertexAttribArray(1);
-
-    // 7. Create shader program
-    GLuint shaderProgram = createShaderProgram();
-
-    // 8. Create transformation matrices
-    glm::mat4 view = glm::lookAt(
-        glm::vec3(2.0f, 2.0f, 3.0f),
-        glm::vec3(0.0f, 0.0f, 0.0f),
-        glm::vec3(0.0f, 1.0f, 0.0f)
-    );
-
-    glm::mat4 projection = glm::perspective(
-        glm::radians(45.0f),
-        1000.0f / 700.0f,
-        0.1f,
-        100.0f
-    );
-
-    GLint modelLocation =
-        glGetUniformLocation(shaderProgram, "model");
-
-    GLint viewLocation =
-        glGetUniformLocation(shaderProgram, "view");
-
-    GLint projectionLocation =
-        glGetUniformLocation(shaderProgram, "projection");
-
-    // 9. Main render loop
-    while (!glfwWindowShouldClose(window))
+    // Check whether both shaders compiled and linked
+    if (!shader.isValid())
     {
-        if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-        {
-            glfwSetWindowShouldClose(window, true);
-        }
+        std::cerr << "Failed to create shader program.\n";
+        return -1;
+    }
 
-        glClearColor(0.08f, 0.10f, 0.16f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // --------------------------------------------------
+    // 3. CREATE THE CAMERA
+    // --------------------------------------------------
 
-        float time = static_cast<float>(glfwGetTime());
+    Camera camera;
 
-        // Rotate cube continuously
-        glm::mat4 model = glm::mat4(1.0f);
+    // Attach mouse controls to the application window
+    camera.attachToWindow(window.getNativeWindow());
+
+    // --------------------------------------------------
+    // 4. DEFINE THE CUBE VERTICES
+    //
+    // Each vertex contains:
+    // Position: X, Y, Z
+    // Colour:   Red, Green, Blue
+    // Normal:   X, Y, Z
+    //
+    // Each cube face has its own vertices so that
+    // its surface normal is correct for lighting.
+    // --------------------------------------------------
+
+    std::vector<Vertex> vertices = {
+
+        // FRONT FACE - RED
+        // Normal points towards positive Z.
+        {{-0.5f,-0.5f, 0.5f}, {1,0,0}, {0,0,1}},
+        {{ 0.5f,-0.5f, 0.5f}, {1,0,0}, {0,0,1}},
+        {{ 0.5f, 0.5f, 0.5f}, {1,0,0}, {0,0,1}},
+        {{-0.5f, 0.5f, 0.5f}, {1,0,0}, {0,0,1}},
+
+        // BACK FACE - GREEN
+        // Normal points towards negative Z.
+        {{-0.5f,-0.5f,-0.5f}, {0,1,0}, {0,0,-1}},
+        {{ 0.5f,-0.5f,-0.5f}, {0,1,0}, {0,0,-1}},
+        {{ 0.5f, 0.5f,-0.5f}, {0,1,0}, {0,0,-1}},
+        {{-0.5f, 0.5f,-0.5f}, {0,1,0}, {0,0,-1}},
+
+        // LEFT FACE - BLUE
+        // Normal points towards negative X.
+        {{-0.5f,-0.5f,-0.5f}, {0,0,1}, {-1,0,0}},
+        {{-0.5f,-0.5f, 0.5f}, {0,0,1}, {-1,0,0}},
+        {{-0.5f, 0.5f, 0.5f}, {0,0,1}, {-1,0,0}},
+        {{-0.5f, 0.5f,-0.5f}, {0,0,1}, {-1,0,0}},
+
+        // RIGHT FACE - YELLOW
+        // Normal points towards positive X.
+        {{ 0.5f,-0.5f,-0.5f}, {1,1,0}, {1,0,0}},
+        {{ 0.5f,-0.5f, 0.5f}, {1,1,0}, {1,0,0}},
+        {{ 0.5f, 0.5f, 0.5f}, {1,1,0}, {1,0,0}},
+        {{ 0.5f, 0.5f,-0.5f}, {1,1,0}, {1,0,0}},
+
+        // TOP FACE - PURPLE
+        // Normal points upwards along positive Y.
+        {{-0.5f, 0.5f,-0.5f}, {1,0,1}, {0,1,0}},
+        {{ 0.5f, 0.5f,-0.5f}, {1,0,1}, {0,1,0}},
+        {{ 0.5f, 0.5f, 0.5f}, {1,0,1}, {0,1,0}},
+        {{-0.5f, 0.5f, 0.5f}, {1,0,1}, {0,1,0}},
+
+        // BOTTOM FACE - CYAN
+        // Normal points downwards along negative Y.
+        {{-0.5f,-0.5f,-0.5f}, {0,1,1}, {0,-1,0}},
+        {{ 0.5f,-0.5f,-0.5f}, {0,1,1}, {0,-1,0}},
+        {{ 0.5f,-0.5f, 0.5f}, {0,1,1}, {0,-1,0}},
+        {{-0.5f,-0.5f, 0.5f}, {0,1,1}, {0,-1,0}}
+    };
+
+    // --------------------------------------------------
+    // 5. DEFINE THE CUBE TRIANGLES
+    //
+    // Each face contains two triangles.
+    // Six faces therefore require twelve triangles.
+    // --------------------------------------------------
+
+    std::vector<unsigned int> indices = {
+
+         0,1,2,  2,3,0,       // Front
+         4,5,6,  6,7,4,       // Back
+         8,9,10, 10,11,8,     // Left
+        12,13,14, 14,15,12,   // Right
+        16,17,18, 18,19,16,   // Top
+        20,21,22, 22,23,20    // Bottom
+    };
+
+    // --------------------------------------------------
+    // 6. CREATE THE CUBE MESH
+    //
+    // The Mesh class handles the VAO, VBO and EBO.
+    // We only need to provide the vertices and indices.
+    // --------------------------------------------------
+
+    Mesh cube(vertices, indices);
+
+    // --------------------------------------------------
+    // 7. CONFIGURE THE LIGHTING
+    // --------------------------------------------------
+
+    // Position the light above and slightly in front
+    // of the cube.
+    glm::vec3 lightPosition(
+        2.0f,
+        3.0f,
+        3.0f
+    );
+
+    // White light preserves the cube's original colours.
+    glm::vec3 lightColor(
+        1.0f,
+        1.0f,
+        1.0f
+    );
+
+    // General illumination across all surfaces.
+    float ambientStrength = 0.35f;
+
+    // Controls the intensity of reflected highlights.
+    float specularStrength = 0.25f;
+
+    // Controls how concentrated the highlights appear.
+    float shininess = 48.0f;
+
+    // --------------------------------------------------
+    // 8. INITIALIZE FRAME TIMING
+    //
+    // Delta time ensures that movement and animation
+    // behave consistently across different computers.
+    // --------------------------------------------------
+
+    float deltaTime = 0.0f;
+    float lastFrame = 0.0f;
+
+    // ==================================================
+    // 9. MAIN RENDER LOOP
+    // Repeats until the user closes the application.
+    // ==================================================
+
+    while (!window.shouldClose())
+    {
+        // Calculate the time elapsed since the previous frame.
+        float currentFrame =
+            static_cast<float>(glfwGetTime());
+
+        deltaTime = currentFrame - lastFrame;
+        lastFrame = currentFrame;
+
+        // Process keyboard input such as ESC.
+        window.processInput();
+
+        // Update camera movement using the keyboard.
+        camera.processKeyboard(
+            window.getNativeWindow(),
+            deltaTime
+        );
+
+        // Clear the previous frame.
+        window.clear();
+
+        // --------------------------------------------------
+        // 10. MODEL TRANSFORMATION
+        // Rotates the cube around its centre.
+        // --------------------------------------------------
+
+        glm::mat4 model(1.0f);
 
         model = glm::rotate(
             model,
-            time,
+            currentFrame,
             glm::vec3(0.5f, 1.0f, 0.0f)
         );
 
-        // Send matrices to the shader
-        glUseProgram(shaderProgram);
+        // --------------------------------------------------
+        // 11. CAMERA VIEW MATRIX
+        // Determines the camera's position and direction.
+        // --------------------------------------------------
 
-        glUniformMatrix4fv(
-            modelLocation, 1, GL_FALSE,
-            glm::value_ptr(model)
+        glm::mat4 view = camera.getViewMatrix();
+
+        // --------------------------------------------------
+        // 12. PROJECTION MATRIX
+        // Adapts the camera to the current window size.
+        // --------------------------------------------------
+
+        int framebufferWidth;
+        int framebufferHeight;
+
+        glfwGetFramebufferSize(
+            window.getNativeWindow(),
+            &framebufferWidth,
+            &framebufferHeight
         );
 
-        glUniformMatrix4fv(
-            viewLocation, 1, GL_FALSE,
-            glm::value_ptr(view)
-        );
+        // Avoid dividing by zero when the window is minimized.
+        if (framebufferHeight == 0 || framebufferWidth == 0)
+        {
+            window.pollEvents();
+            continue;
+        }
 
-        glUniformMatrix4fv(
-            projectionLocation, 1, GL_FALSE,
-            glm::value_ptr(projection)
-        );
+        float aspectRatio =
+            static_cast<float>(framebufferWidth) /
+            static_cast<float>(framebufferHeight);
 
-        // Draw the cube
-        glBindVertexArray(VAO);
+        glm::mat4 projection =
+            camera.getProjectionMatrix(aspectRatio);
 
-        glDrawElements(
-            GL_TRIANGLES, 36,
-            GL_UNSIGNED_INT, 0
-        );
+        // --------------------------------------------------
+        // 13. ACTIVATE THE SHADER
+        // --------------------------------------------------
 
-        glfwSwapBuffers(window);
-        glfwPollEvents();
+        shader.use();
+
+        // Send transformation matrices to the GPU.
+        shader.setMat4("model", model);
+        shader.setMat4("view", view);
+        shader.setMat4("projection", projection);
+
+        // Send lighting properties to the GPU.
+        shader.setVec3("lightPos", lightPosition);
+        shader.setVec3("lightColor", lightColor);
+
+        // Send the camera position for specular calculations.
+        shader.setVec3("viewPos", camera.getPosition());
+
+        // Send lighting intensity settings.
+        shader.setFloat("ambientStrength", ambientStrength);
+        shader.setFloat("specularStrength", specularStrength);
+        shader.setFloat("shininess", shininess);
+
+        // --------------------------------------------------
+        // 14. DRAW THE CUBE
+        // The Mesh class handles the actual GPU drawing.
+        // --------------------------------------------------
+
+        cube.draw();
+
+        // Display the completed frame.
+        window.swapBuffers();
+
+        // Process pending keyboard and mouse events.
+        window.pollEvents();
     }
 
-    // 10. Clean up
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
-    glDeleteProgram(shaderProgram);
-
-    glfwDestroyWindow(window);
-    glfwTerminate();
+    // --------------------------------------------------
+    // 15. CLEANUP
+    //
+    // Mesh and Shader destructors automatically release
+    // their OpenGL resources when they leave scope.
+    // The Window destructor handles GLFW cleanup.
+    // --------------------------------------------------
 
     return 0;
 }

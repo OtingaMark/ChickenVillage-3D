@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.20)
 
 project(ChickenVillage LANGUAGES CXX)
@@ -13,6 +12,16 @@ find_package(glm CONFIG REQUIRED)
 
 add_executable(ChickenVillage
     src/main.cpp
+
+    src/core/Window.cpp
+    src/core/Shader.cpp
+
+    src/graphics/Camera.cpp
+    src/graphics/Mesh.cpp
+)
+
+target_include_directories(ChickenVillage PRIVATE
+    include
 )
 
 target_link_libraries(ChickenVillage PRIVATE
@@ -21,4 +30,3 @@ target_link_libraries(ChickenVillage PRIVATE
     OpenGL::GL
     glm::glm
 )
-
