@@ -6,5 +6,5 @@ cmake-build-*/
 *.o
 *.obj
 
-   vcpkg/
-   build/
+vcpkg/
+build/
