@@ -1,0 +1,17 @@
+#ifndef MODEL_LOADER_H
+#define MODEL_LOADER_H
+
+#include "graphics/Mesh.h"
+#include <string>
+#include <vector>
+
+class ModelLoader {
+public:
+    // ELI5: This function takes a file path (e.g., "assets/chick.obj"),
+    // reads the file, and fills our vertices and indices vectors.
+    static bool LoadObj(const std::string& filepath, 
+                        std::vector<Vertex>& outVertices, 
+                        std::vector<unsigned int>& outIndices);
+};
+
+#endif

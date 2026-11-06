@@ -1,6 +1,8 @@
 
 #include <iostream>
 #include <vector>
+ #include "objects/Chicken.h"
+ #include "graphics/ModelLoader.h"
 
 // OpenGL and window management libraries
 #include <GL/glew.h>
@@ -287,13 +289,27 @@ int main()
     };
 
     // --------------------------------------------------
-    // 6. CREATE THE CUBE MESH
-    //
-    // The Mesh class handles the VAO, VBO and EBO.
-    // We only need to provide the vertices and indices.
+    // 6. LOAD THE CHICKEN MODEL
+    // Use the cube geometry as a fallback until the OBJ is available.
     // --------------------------------------------------
 
-    Mesh cube(vertices, indices);
+    std::vector<Vertex> chickVertices;
+    std::vector<unsigned int> chickIndices;
+
+    if (ModelLoader::LoadObj("assets/test_chick.obj", chickVertices, chickIndices))
+    {
+        std::cout << "Successfully loaded test_chick.obj!" << std::endl;
+    }
+    else
+    {
+        std::cerr << "Failed to load model. Falling back to cube." << std::endl;
+        chickVertices = vertices;
+        chickIndices = indices;
+    }
+
+    Chicken specialChick(chickVertices, chickIndices);
+    specialChick.setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
+    specialChick.setScale(glm::vec3(0.5f, 0.5f, 0.5f));
 
     // --------------------------------------------------
     // 7. CONFIGURE THE LIGHTING
@@ -359,18 +375,8 @@ int main()
         // Clear the previous frame.
         window.clear();
 
-        // --------------------------------------------------
-        // 10. MODEL TRANSFORMATION
-        // Rotates the cube around its centre.
-        // --------------------------------------------------
-
-        glm::mat4 model(1.0f);
-
-        model = glm::rotate(
-            model,
-            currentFrame,
-            glm::vec3(0.5f, 1.0f, 0.0f)
-        );
+        // Update the chicken (makes it spin for now).
+        specialChick.update(deltaTime);
 
         // --------------------------------------------------
         // 11. CAMERA VIEW MATRIX
@@ -413,8 +419,7 @@ int main()
 
         shader.use();
 
-        // Send transformation matrices to the GPU.
-        shader.setMat4("model", model);
+        // Send camera transformation matrices to the GPU.
         shader.setMat4("view", view);
         shader.setMat4("projection", projection);
 
@@ -430,12 +435,8 @@ int main()
         shader.setFloat("specularStrength", specularStrength);
         shader.setFloat("shininess", shininess);
 
-        // --------------------------------------------------
-        // 14. DRAW THE CUBE
-        // The Mesh class handles the actual GPU drawing.
-        // --------------------------------------------------
-
-        cube.draw();
+        // Draw the chicken; it applies its own model transform.
+        specialChick.draw(shader);
 
         // Display the completed frame.
         window.swapBuffers();
