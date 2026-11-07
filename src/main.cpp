@@ -1,5 +1,7 @@
 
 #include <iostream>
+#include <cmath>
+#include <utility>
 #include <vector>
  #include "objects/Chicken.h"
  #include "graphics/ModelLoader.h"
@@ -296,9 +298,9 @@ int main()
     std::vector<Vertex> chickVertices;
     std::vector<unsigned int> chickIndices;
 
-    if (ModelLoader::LoadObj("assets/test_chick.obj", chickVertices, chickIndices))
+      if (ModelLoader::LoadObj("C:/Users/omwen/projects/ChickenVillage-3D/assets/SpecialChick.obj", chickVertices, chickIndices))
     {
-        std::cout << "Successfully loaded test_chick.obj!" << std::endl;
+        std::cout << "Successfully loaded SpecialChick.obj!" << std::endl;
     }
     else
     {
@@ -307,9 +309,29 @@ int main()
         chickIndices = indices;
     }
 
-    Chicken specialChick(chickVertices, chickIndices);
-    specialChick.setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
-    specialChick.setScale(glm::vec3(0.5f, 0.5f, 0.5f));
+    // Place ten chickens evenly around a horizontal circle with a radius of 3 units.
+    std::vector<Chicken> flock;
+    flock.reserve(10);
+
+    for (int i = 0; i < 10; ++i)
+    {
+        // Divide one full turn (2π radians) into ten equal angles. Cosine gives
+        // each chick's X coordinate and sine gives its Z coordinate on the circle.
+        float angle = (i / 10.0f) * 2.0f * 3.14159f;
+        glm::vec3 position(
+            std::cos(angle) * 3.0f,
+            0.0f,
+            std::sin(angle) * 3.0f
+        );
+
+        Chicken tempChick(chickVertices, chickIndices);
+        tempChick.setPosition(position);
+        tempChick.setScale(glm::vec3(0.5f));
+
+        // Chicken owns its Mesh through a unique_ptr, so it cannot be copied.
+        // std::move transfers that ownership into the flock vector.
+        flock.push_back(std::move(tempChick));
+    }
 
     // --------------------------------------------------
     // 7. CONFIGURE THE LIGHTING
@@ -333,11 +355,10 @@ int main()
     // General illumination across all surfaces.
     float ambientStrength = 0.35f;
 
-    // Controls the intensity of reflected highlights.
-    float specularStrength = 0.25f;
-
-    // Controls how concentrated the highlights appear.
-    float shininess = 48.0f;
+    // Strong specular highlights and high shininess create a bright, concentrated
+    // metallic shine on the gold vertices under the scene light.
+    float specularStrength = 0.8f;
+    float shininess = 128.0f;
 
     // --------------------------------------------------
     // 8. INITIALIZE FRAME TIMING
@@ -374,9 +395,6 @@ int main()
 
         // Clear the previous frame.
         window.clear();
-
-        // Update the chicken (makes it spin for now).
-        specialChick.update(deltaTime);
 
         // --------------------------------------------------
         // 11. CAMERA VIEW MATRIX
@@ -435,8 +453,12 @@ int main()
         shader.setFloat("specularStrength", specularStrength);
         shader.setFloat("shininess", shininess);
 
-        // Draw the chicken; it applies its own model transform.
-        specialChick.draw(shader);
+        // Update and draw each chicken at its own position in the flock.
+        for (auto& chick : flock)
+        {
+            chick.update(deltaTime);
+            chick.draw(shader);
+        }
 
         // Display the completed frame.
         window.swapBuffers();

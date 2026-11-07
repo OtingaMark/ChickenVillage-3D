@@ -1,5 +1,7 @@
 #include "objects/Chicken.h"
 
+#include <cmath>
+
 // Constructor: Set up the chicken with a mesh and default starting values
 Chicken::Chicken(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
     : position(0.0f, 0.0f, 0.0f),     // Starts at the center of the world (X=0, Y=0, Z=0)
@@ -11,10 +13,19 @@ Chicken::Chicken(const std::vector<Vertex>& vertices, const std::vector<unsigned
 }
 
 void Chicken::update(float deltaTime) {
-    // ELI5: This runs every single frame. 
-    // For now, let's make the chicken slowly spin to prove our class works!
-    // Later, we will replace this with walking/running animations.
-    rotation.y += 1.0f * deltaTime; 
+    // Accumulate elapsed seconds so the bob follows a continuous time-based cycle,
+    // independent of how many frames the application renders per second.
+    static float totalTime = 0.0f;
+    totalTime += deltaTime;
+
+    // sin() oscillates between -1 and +1. Multiplying by 0.1 scales that range
+    // to a vertical displacement of -0.1 to +0.1 world units. The factor 2.0
+    // controls the angular frequency (radians per second), setting the bob speed.
+    position.y = std::sin(totalTime * 2.0f) * 0.1f;
+
+    // Add rotation in radians per elapsed second, keeping the turn speed
+    // consistent across frame rates (0.5 radians per second around the Y-axis).
+    rotation.y += deltaTime * 0.5f;
 }
 
 void Chicken::draw(Shader& shader) const {
