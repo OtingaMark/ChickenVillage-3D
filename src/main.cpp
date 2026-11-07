@@ -18,8 +18,9 @@
 
 namespace
 {
-    constexpr unsigned int SHADOW_WIDTH = 2048;
-    constexpr unsigned int SHADOW_HEIGHT = 2048;
+    // Shadow-map resolution. Keep this moderate for WSL software rendering.
+    constexpr GLuint SHADOW_WIDTH = 2048;
+    constexpr GLuint SHADOW_HEIGHT = 2048;
 
     // Main scene vertex shader.
     const char* vertexShaderSource = R"(
@@ -43,14 +44,13 @@ namespace
 
             worldPosition = worldPos.xyz;
             vertexColor = aColor;
-
             lightSpacePosition = lightSpaceMatrix * worldPos;
 
             gl_Position = projection * view * worldPos;
         }
     )";
 
-    // Main scene fragment shader.
+    // Main scene fragment shader with directional lighting and soft shadows.
     const char* fragmentShaderSource = R"(
         #version 330 core
 
@@ -65,27 +65,29 @@ namespace
 
         float calculateShadow(vec4 position, vec3 normal)
         {
-            // Transform light-space coordinates into texture coordinates.
             vec3 projected = position.xyz / position.w;
             projected = projected * 0.5 + 0.5;
 
-            // Do not apply shadows outside the shadow map.
-            if (projected.z > 1.0 ||
+            // Ignore fragments outside the shadow-map area.
+            if (projected.z < 0.0 || projected.z > 1.0 ||
                 projected.x < 0.0 || projected.x > 1.0 ||
                 projected.y < 0.0 || projected.y > 1.0)
             {
                 return 0.0;
             }
 
-            // Reduce shadow acne using a surface-dependent bias.
+            float normalLightAngle =
+                max(dot(normal, -lightDirection), 0.0);
+
+            // A small bias helps prevent shadow acne.
             float bias = max(
-                0.0015 * (1.0 - dot(normal, -lightDirection)),
-                0.0004
+                0.0018 * (1.0 - normalLightAngle),
+                0.00045
             );
 
             vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
 
-            // Percentage-closer filtering softens shadow boundaries.
+            // Percentage-closer filtering softens shadow edges.
             float shadow = 0.0;
 
             for (int x = -1; x <= 1; ++x)
@@ -98,9 +100,7 @@ namespace
                     ).r;
 
                     shadow +=
-                        projected.z - bias > closestDepth
-                        ? 1.0
-                        : 0.0;
+                        projected.z - bias > closestDepth ? 1.0 : 0.0;
                 }
             }
 
@@ -109,7 +109,7 @@ namespace
 
         void main()
         {
-            // Calculate the surface normal from the geometry.
+            // Derive a normal from the rendered surface.
             vec3 normal = normalize(
                 cross(
                     dFdx(worldPosition),
@@ -118,45 +118,35 @@ namespace
             );
 
             if (!gl_FrontFacing)
+            {
                 normal = -normal;
+            }
 
-            // Keep horizontal surfaces facing upwards.
+            // Keep ground surfaces facing upwards.
             if (abs(normal.y) > 0.7 && normal.y < 0.0)
+            {
                 normal = -normal;
+            }
 
             vec3 lightDir = normalize(-lightDirection);
 
-            // Calculate directional diffuse lighting.
             float diffuse = max(dot(normal, lightDir), 0.0);
+            float shadow = calculateShadow(lightSpacePosition, normal);
 
-            // Determine how much of the surface is shadowed.
-            float shadow = calculateShadow(
-                lightSpacePosition,
-                normal
-            );
+            // Balanced ambient and directional daylight.
+            const float ambientStrength = 0.68;
+            const float directStrength = 0.38;
+            const float shadowStrength = 0.45;
 
-            // Brighter ambient lighting keeps the village visible.
-            const float ambientStrength = 0.62;
-
-            // Softer direct sunlight.
-            const float directStrength = 0.48;
-
-            // Shadows retain 55% of the direct-light contribution.
-            const float shadowStrength = 0.55;
-
-            float shadowVisibility =
-                1.0 - shadow * shadowStrength;
+            float shadowVisibility = 1.0 - shadow * shadowStrength;
 
             float lighting =
                 ambientStrength +
                 directStrength * diffuse * shadowVisibility;
 
-            // Avoid excessively dark or overexposed colours.
-            lighting = clamp(lighting, 0.0, 1.10);
+            lighting = clamp(lighting, 0.0, 1.08);
 
-            vec3 finalColor = vertexColor * lighting;
-
-            FragColor = vec4(finalColor, 1.0);
+            FragColor = vec4(vertexColor * lighting, 1.0);
         }
     )";
 
@@ -182,26 +172,22 @@ namespace
 
         void main()
         {
-            // OpenGL automatically writes fragment depth.
+            // OpenGL writes the fragment depth automatically.
         }
     )";
 
-    // Update the viewport whenever the window is resized.
+    // Keep the viewport correct when the window is resized.
     void framebufferSizeCallback(
         GLFWwindow* window,
         int width,
-        int height
-    )
+        int height)
     {
         (void)window;
         glViewport(0, 0, width, height);
     }
 
-    // Compile an individual shader.
-    GLuint compileShader(
-        GLenum type,
-        const char* source
-    )
+    // Compile one shader and report any compilation errors.
+    GLuint compileShader(GLenum type, const char* source)
     {
         GLuint shader = glCreateShader(type);
 
@@ -209,12 +195,7 @@ namespace
         glCompileShader(shader);
 
         GLint success = GL_FALSE;
-
-        glGetShaderiv(
-            shader,
-            GL_COMPILE_STATUS,
-            &success
-        );
+        glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
 
         if (success != GL_TRUE)
         {
@@ -237,21 +218,16 @@ namespace
         return shader;
     }
 
-    // Compile and link a shader program.
+    // Compile and link a vertex and fragment shader into a program.
     GLuint createProgram(
         const char* vertexSource,
-        const char* fragmentSource
-    )
+        const char* fragmentSource)
     {
-        GLuint vertexShader = compileShader(
-            GL_VERTEX_SHADER,
-            vertexSource
-        );
+        GLuint vertexShader =
+            compileShader(GL_VERTEX_SHADER, vertexSource);
 
-        GLuint fragmentShader = compileShader(
-            GL_FRAGMENT_SHADER,
-            fragmentSource
-        );
+        GLuint fragmentShader =
+            compileShader(GL_FRAGMENT_SHADER, fragmentSource);
 
         if (!vertexShader || !fragmentShader)
         {
@@ -268,16 +244,10 @@ namespace
 
         glAttachShader(program, vertexShader);
         glAttachShader(program, fragmentShader);
-
         glLinkProgram(program);
 
         GLint success = GL_FALSE;
-
-        glGetProgramiv(
-            program,
-            GL_LINK_STATUS,
-            &success
-        );
+        glGetProgramiv(program, GL_LINK_STATUS, &success);
 
         if (success != GL_TRUE)
         {
@@ -306,11 +276,10 @@ namespace
         return program;
     }
 
-    // Create the depth texture and framebuffer for shadow mapping.
+    // Create a depth texture and framebuffer for shadow mapping.
     bool createShadowMap(
         GLuint& framebuffer,
-        GLuint& depthTexture
-    )
+        GLuint& depthTexture)
     {
         glGenFramebuffers(1, &framebuffer);
         glGenTextures(1, &depthTexture);
@@ -353,7 +322,7 @@ namespace
             GL_CLAMP_TO_BORDER
         );
 
-        const float borderColor[] = {
+        const GLfloat borderColor[] = {
             1.0f, 1.0f, 1.0f, 1.0f
         };
 
@@ -363,10 +332,7 @@ namespace
             borderColor
         );
 
-        glBindFramebuffer(
-            GL_FRAMEBUFFER,
-            framebuffer
-        );
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
 
         glFramebufferTexture2D(
             GL_FRAMEBUFFER,
@@ -376,7 +342,6 @@ namespace
             0
         );
 
-        // This framebuffer stores depth only.
         glDrawBuffer(GL_NONE);
         glReadBuffer(GL_NONE);
 
@@ -390,6 +355,13 @@ namespace
         if (!complete)
         {
             std::cerr << "Shadow framebuffer creation failed.\n";
+
+            glDeleteFramebuffers(1, &framebuffer);
+            glDeleteTextures(1, &depthTexture);
+
+            framebuffer = 0;
+            depthTexture = 0;
+
             return false;
         }
 
@@ -399,7 +371,7 @@ namespace
 
 int main()
 {
-    // Force GLFW to use X11 in the WSL environment.
+    // Force GLFW to use X11. This is required by the current WSL setup.
     glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
 
     if (!glfwInit())
@@ -446,8 +418,7 @@ int main()
     if (glewStatus != GLEW_OK)
     {
         std::cerr << "GLEW initialization failed: "
-                  << glewGetErrorString(glewStatus)
-                  << '\n';
+                  << glewGetErrorString(glewStatus) << '\n';
 
         glfwDestroyWindow(window);
         glfwTerminate();
@@ -461,11 +432,9 @@ int main()
               << glGetString(GL_RENDERER) << '\n';
 
     glEnable(GL_DEPTH_TEST);
-
-    // Keep face culling disabled for existing environment meshes.
     glDisable(GL_CULL_FACE);
 
-    // Create the scene and depth shader programs.
+    // Create the visible-scene and shadow-depth shader programs.
     const GLuint sceneProgram = createProgram(
         vertexShaderSource,
         fragmentShaderSource
@@ -489,7 +458,7 @@ int main()
         return -1;
     }
 
-    // Set up the shadow framebuffer and depth texture.
+    // Create the framebuffer and texture used for shadows.
     GLuint shadowFramebuffer = 0;
     GLuint shadowTexture = 0;
 
@@ -509,7 +478,6 @@ int main()
         // -------------------------------------------------
 
         Environment environment;
-
         Road road;
 
         Building farmhouse(
@@ -563,7 +531,8 @@ int main()
             2
         );
 
-        // Draw all environment objects using the active shader.
+        // Draw every environment object using the supplied shader.
+        // The same function is used for the shadow pass and visible pass.
         auto drawScene = [&](GLuint program)
         {
             environment.draw(program);
@@ -583,16 +552,18 @@ int main()
         // CAMERA
         // -------------------------------------------------
 
+        // This framing keeps the farmhouse, coop and race track
+        // visible together while reducing unnecessary sky space.
         const glm::vec3 cameraPosition(
-            20.0f,
-            16.0f,
-            27.0f
+            23.0f,
+            19.0f,
+            30.0f
         );
 
         const glm::vec3 cameraTarget(
             0.0f,
-            0.5f,
-            -8.0f
+            0.4f,
+            -7.5f
         );
 
         const glm::mat4 view = glm::lookAt(
@@ -605,17 +576,17 @@ int main()
         // DAYLIGHT AND SHADOW CONFIGURATION
         // -------------------------------------------------
 
-        // Higher light position produces shorter, more natural shadows.
+        // A high directional light creates consistent daylight.
         const glm::vec3 lightPosition(
-            -15.0f,
-            55.0f,
-            12.0f
+            -22.0f,
+            48.0f,
+            18.0f
         );
 
         const glm::vec3 lightTarget(
             0.0f,
             0.0f,
-            -5.0f
+            -7.0f
         );
 
         const glm::vec3 lightDirection =
@@ -627,13 +598,14 @@ int main()
             glm::vec3(0.0f, 1.0f, 0.0f)
         );
 
+        // Cover the village, track and surrounding trees.
         const glm::mat4 lightProjection = glm::ortho(
-            -45.0f,
-            45.0f,
-            -45.0f,
-            45.0f,
+            -39.0f,
+            39.0f,
+            -39.0f,
+            39.0f,
             1.0f,
-            120.0f
+            115.0f
         );
 
         const glm::mat4 lightSpaceMatrix =
@@ -647,32 +619,18 @@ int main()
             glGetUniformLocation(sceneProgram, "projection");
 
         const GLint lightSpaceLocation =
-            glGetUniformLocation(
-                sceneProgram,
-                "lightSpaceMatrix"
-            );
+            glGetUniformLocation(sceneProgram, "lightSpaceMatrix");
 
         const GLint lightDirectionLocation =
-            glGetUniformLocation(
-                sceneProgram,
-                "lightDirection"
-            );
+            glGetUniformLocation(sceneProgram, "lightDirection");
 
         const GLint shadowMapLocation =
-            glGetUniformLocation(
-                sceneProgram,
-                "shadowMap"
-            );
+            glGetUniformLocation(sceneProgram, "shadowMap");
 
         const GLint depthLightSpaceLocation =
-            glGetUniformLocation(
-                depthProgram,
-                "lightSpaceMatrix"
-            );
+            glGetUniformLocation(depthProgram, "lightSpaceMatrix");
 
-        // Use texture unit zero for the shadow map.
         glUseProgram(sceneProgram);
-
         glUniform1i(shadowMapLocation, 0);
 
         // -------------------------------------------------
@@ -695,6 +653,7 @@ int main()
                 &height
             );
 
+            // Avoid rendering when the window is minimized.
             if (width == 0 || height == 0)
             {
                 glfwPollEvents();
@@ -719,7 +678,7 @@ int main()
 
             glClear(GL_DEPTH_BUFFER_BIT);
 
-            // Reduce depth artefacts on surfaces.
+            // Reduce depth artefacts on shadow-casting surfaces.
             glEnable(GL_POLYGON_OFFSET_FILL);
             glPolygonOffset(2.0f, 4.0f);
 
@@ -736,10 +695,7 @@ int main()
 
             glDisable(GL_POLYGON_OFFSET_FILL);
 
-            glBindFramebuffer(
-                GL_FRAMEBUFFER,
-                0
-            );
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
             // =============================================
             // PASS 2: RENDER THE VISIBLE VILLAGE
@@ -747,7 +703,7 @@ int main()
 
             glViewport(0, 0, width, height);
 
-            // Clear the scene using a bright daytime sky colour.
+            // Clear with a bright daytime sky colour.
             glClearColor(
                 0.53f,
                 0.78f,
@@ -761,7 +717,7 @@ int main()
             );
 
             const glm::mat4 projection = glm::perspective(
-                glm::radians(50.0f),
+                glm::radians(44.0f),
                 static_cast<float>(width) /
                     static_cast<float>(height),
                 0.1f,
