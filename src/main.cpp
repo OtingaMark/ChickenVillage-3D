@@ -1,7 +1,5 @@
 
 #include <iostream>
-#include <cmath>
-#include <utility>
 #include <vector>
  #include "objects/Chicken.h"
  #include "graphics/ModelLoader.h"
@@ -291,47 +289,96 @@ int main()
     };
 
     // --------------------------------------------------
-    // 6. LOAD THE CHICKEN MODEL
+    // 6. LOAD THE BIRD MODELS
     // Use the cube geometry as a fallback until the OBJ is available.
     // --------------------------------------------------
 
-    std::vector<Vertex> chickVertices;
-    std::vector<unsigned int> chickIndices;
+    // Keep separate CPU-side geometry for each model so every Chicken owns an
+    // independent GPU mesh and can be positioned and animated on its own.
+    std::vector<Vertex> babyVerts;
+    std::vector<unsigned int> babyIdx;
+    std::vector<Vertex> adultVerts;
+    std::vector<unsigned int> adultIdx;
+    std::vector<Vertex> regularVerts;
+    std::vector<unsigned int> regularIdx;
+    std::vector<Vertex> duckVerts;
+    std::vector<unsigned int> duckIdx;
 
-      if (ModelLoader::LoadObj("C:/Users/omwen/projects/ChickenVillage-3D/assets/SpecialChick.obj", chickVertices, chickIndices))
+    // ModelLoader recognizes each filename and applies its corresponding height
+    // cutoff and palette while converting the OBJ vertices.
+    if (ModelLoader::LoadObj(
+            "assets/BabySpecialChick.obj", babyVerts, babyIdx))
     {
-        std::cout << "Successfully loaded SpecialChick.obj!" << std::endl;
+        std::cout << "Successfully loaded BabySpecialChick.obj!" << std::endl;
     }
     else
     {
-        std::cerr << "Failed to load model. Falling back to cube." << std::endl;
-        chickVertices = vertices;
-        chickIndices = indices;
+        std::cerr << "Failed to load BabySpecialChick.obj. Falling back to cube."
+                  << std::endl;
+        babyVerts = vertices;
+        babyIdx = indices;
     }
 
-    // Place ten chickens evenly around a horizontal circle with a radius of 3 units.
-    std::vector<Chicken> flock;
-    flock.reserve(10);
-
-    for (int i = 0; i < 10; ++i)
+    if (ModelLoader::LoadObj(
+            "assets/AdultSpecialChick.obj", adultVerts, adultIdx))
     {
-        // Divide one full turn (2π radians) into ten equal angles. Cosine gives
-        // each chick's X coordinate and sine gives its Z coordinate on the circle.
-        float angle = (i / 10.0f) * 2.0f * 3.14159f;
-        glm::vec3 position(
-            std::cos(angle) * 3.0f,
-            0.0f,
-            std::sin(angle) * 3.0f
-        );
-
-        Chicken tempChick(chickVertices, chickIndices);
-        tempChick.setPosition(position);
-        tempChick.setScale(glm::vec3(0.5f));
-
-        // Chicken owns its Mesh through a unique_ptr, so it cannot be copied.
-        // std::move transfers that ownership into the flock vector.
-        flock.push_back(std::move(tempChick));
+        std::cout << "Successfully loaded AdultSpecialChick.obj!" << std::endl;
     }
+    else
+    {
+        std::cerr << "Failed to load AdultSpecialChick.obj. Falling back to cube."
+                  << std::endl;
+        adultVerts = vertices;
+        adultIdx = indices;
+    }
+
+    if (ModelLoader::LoadObj(
+            "assets/RegularChicken.obj", regularVerts, regularIdx))
+    {
+        std::cout << "Successfully loaded RegularChicken.obj!" << std::endl;
+    }
+    else
+    {
+        std::cerr << "Failed to load RegularChicken.obj. Falling back to cube."
+                  << std::endl;
+        regularVerts = vertices;
+        regularIdx = indices;
+    }
+
+    // Load the villain duck as its own mesh; the Smart Loader recognizes "Duck"
+    // in this path and applies the purple-and-neon-green palette with a 0.8f cutoff.
+    if (ModelLoader::LoadObj(
+            "assets/VillainDuck.obj", duckVerts, duckIdx))
+    {
+        std::cout << "Successfully loaded VillainDuck.obj!" << std::endl;
+    }
+    else
+    {
+        std::cerr << "Failed to load VillainDuck.obj. Falling back to cube."
+                  << std::endl;
+        duckVerts = vertices;
+        duckIdx = indices;
+    }
+
+    // Place the baby, adult, regular chicken, and villain duck in a left-to-right
+    // lineup for a clear portfolio comparison. A shared half-scale keeps their
+    // display size consistent; adjust Y if a model origin differs from the ground.
+    Chicken babyChick(babyVerts, babyIdx);
+    babyChick.setPosition(glm::vec3(-3.0f, 0.0f, 0.0f));
+    babyChick.setScale(glm::vec3(0.5f));
+
+    Chicken adultChick(adultVerts, adultIdx);
+    adultChick.setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
+    adultChick.setScale(glm::vec3(0.5f));
+
+    Chicken regularChick(regularVerts, regularIdx);
+    regularChick.setPosition(glm::vec3(3.0f, 0.0f, 0.0f));
+    regularChick.setScale(glm::vec3(0.5f));
+
+    // Keep the villain duck at the far right of the lineup for easy comparison.
+    Chicken villainDuck(duckVerts, duckIdx);
+    villainDuck.setPosition(glm::vec3(6.0f, 0.0f, 0.0f));
+    villainDuck.setScale(glm::vec3(0.5f));
 
     // --------------------------------------------------
     // 7. CONFIGURE THE LIGHTING
@@ -453,12 +500,16 @@ int main()
         shader.setFloat("specularStrength", specularStrength);
         shader.setFloat("shininess", shininess);
 
-        // Update and draw each chicken at its own position in the flock.
-        for (auto& chick : flock)
-        {
-            chick.update(deltaTime);
-            chick.draw(shader);
-        }
+        // Update and draw each chicken with the same frame delta for smooth,
+        // frame-rate-independent animation across the three models.
+        babyChick.update(deltaTime);
+        babyChick.draw(shader);
+        adultChick.update(deltaTime);
+        adultChick.draw(shader);
+        regularChick.update(deltaTime);
+        regularChick.draw(shader);
+        villainDuck.update(deltaTime);
+        villainDuck.draw(shader);
 
         // Display the completed frame.
         window.swapBuffers();

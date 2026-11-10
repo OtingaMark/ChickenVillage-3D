@@ -5,7 +5,8 @@
 
 bool ModelLoader::LoadObj(const std::string& filepath, 
                           std::vector<Vertex>& outVertices, 
-                          std::vector<unsigned int>& outIndices) 
+                          std::vector<unsigned int>& outIndices,
+                          float headColorCutoff)
 {
     tinyobj::attrib_t attrib;
     std::vector<tinyobj::shape_t> shapes;
@@ -55,31 +56,50 @@ bool ModelLoader::LoadObj(const std::string& filepath,
                     vertex.normal[0] = 0.0f; vertex.normal[1] = 1.0f; vertex.normal[2] = 0.0f;
                 }
 
-                // Assign the Special Blue Chick's colors procedurally from vertex height.
-                // This lets one OBJ mesh have a blue body and a gold head/beak without
-                // requiring separate meshes or vertex-color data authored in Blender.
-                //
-                // OBJ positions are stored as consecutive X, Y, Z values. The +1 index
-                // selects Y, which is the vertical axis in this project's coordinate
-                // system: smaller Y values are lower on the model, and larger values
-                // are higher. The model is expected to place the body near Y=0 and its
-                // head/beak above Y=1.2; adjust this cutoff if the OBJ's origin or scale
-                // changes. This is a height threshold, not a distance from the origin.
-                const float height = attrib.vertices[3 * idx.vertex_index + 1];
-                constexpr float headColorCutoff = 1.2f;
+                // Smart Loader selects the height boundary and palette from the model
+                // filename, allowing all four bird models to share one OBJ loader.
+                // Unknown names retain the caller-provided cutoff and blue/gold palette.
+                float heightCutoff = headColorCutoff;
+                float bodyColor[3] = {0.1f, 0.4f, 1.0f};
+                float upperColor[3] = {1.0f, 0.84f, 0.0f};
 
-                if (height < headColorCutoff) {
-                    // Body: blue (RGB). More blue than red or green gives the body
-                    // its intended saturated blue appearance under the scene lighting.
-                    vertex.color[0] = 0.1f;
-                    vertex.color[1] = 0.4f;
-                    vertex.color[2] = 1.0f;
-                } else {
-                    // Head and beak: gold (RGB). Red plus green create a warm gold;
-                    // zero blue keeps the result from shifting toward white.
-                    vertex.color[0] = 1.0f;
-                    vertex.color[1] = 0.84f;
-                    vertex.color[2] = 0.0f;
+                if (filepath.find("Duck") != std::string::npos) {
+                    // Give the villain duck a murky purple body and toxic neon-green
+                    // head/beak. The high-contrast palette makes its role feel
+                    // deliberately sinister and visually distinct from the chicks.
+                    heightCutoff = 0.8f;
+                    bodyColor[0] = 0.2f;
+                    bodyColor[1] = 0.1f;
+                    bodyColor[2] = 0.3f;
+                    upperColor[0] = 0.2f;
+                    upperColor[1] = 1.0f;
+                    upperColor[2] = 0.2f;
+                } else if (filepath.find("Baby") != std::string::npos) {
+                    // The smaller baby uses a lower Y boundary for its blue body
+                    // and gold head/beak.
+                    heightCutoff = 0.5f;
+                } else if (filepath.find("Adult") != std::string::npos) {
+                    // Blender-scaled adult geometry places its gold head higher up.
+                    heightCutoff = 3.5f;
+                } else if (filepath.find("Regular") != std::string::npos) {
+                    // The regular chicken has a white body and orange head/comb.
+                    heightCutoff = 1.5f;
+                    bodyColor[0] = 1.0f;
+                    bodyColor[1] = 1.0f;
+                    bodyColor[2] = 1.0f;
+                    upperColor[0] = 1.0f;
+                    upperColor[1] = 0.65f;
+                    upperColor[2] = 0.0f;
+                }
+
+                // OBJ positions are consecutive X, Y, Z values. The +1 index selects
+                // Y, the vertical axis here. Vertices below the model-specific cutoff
+                // are the body; vertices at or above it are the head, beak, or comb.
+                const float height = attrib.vertices[3 * idx.vertex_index + 1];
+                const float* selectedColor =
+                    (height < heightCutoff) ? bodyColor : upperColor;
+                for (int channel = 0; channel < 3; ++channel) {
+                    vertex.color[channel] = selectedColor[channel];
                 }
 
                 outVertices.push_back(vertex);

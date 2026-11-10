@@ -35,3 +35,14 @@ target_link_libraries(ChickenVillage PRIVATE
     glm::glm
     tinyobjloader::tinyobjloader
 )
+
+# Copy model assets next to the executable so relative asset paths work when
+# ChickenVillage.exe is launched from its build output directory.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    add_custom_command(TARGET ChickenVillage POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+            "$<TARGET_FILE_DIR:ChickenVillage>/assets"
+        COMMENT "Copying model assets beside ChickenVillage.exe"
+    )
+endif()
