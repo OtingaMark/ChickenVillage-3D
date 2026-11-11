@@ -10,6 +10,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Graphics dependencies
 
 
 # Find the libraries we just installed via vcpkg
@@ -20,18 +21,30 @@ find_package(GLEW CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(tinyobjloader CONFIG REQUIRED)
 
+# All project source files
 # Automatically grab ALL .cpp files from the src/ folder and its subfolders (including src/objects/)
 file(GLOB_RECURSE SOURCES "src/*.cpp")
 # Compile all environment source files.
 add_executable(ChickenVillage
     src/main.cpp
+
+    # Core
+    src/core/Shader.cpp
+    src/core/Window.cpp
+
+    # Graphics
+    src/graphics/Camera.cpp
+    src/graphics/Cube.cpp
     src/graphics/Mesh.cpp
+
+    # Objects and environment
     src/objects/Building.cpp
-    src/objects/Road.cpp
-    src/objects/Tree.cpp
+    src/objects/Chicken.cpp
+    src/objects/ChickenCoop.cpp
     src/objects/Environment.cpp
     src/objects/RaceTrack.cpp
     src/objects/ChickenCoop.cpp
+)
 
 # Create the executable
 add_executable(ChickenVillage ${SOURCES}
@@ -64,7 +77,6 @@ target_include_directories(ChickenVillage PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# Link the required OpenGL libraries.
 target_link_libraries(ChickenVillage PRIVATE
     glfw
     GLEW::GLEW
