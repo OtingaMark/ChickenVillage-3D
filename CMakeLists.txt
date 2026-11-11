@@ -5,12 +5,15 @@ cmake_minimum_required(VERSION 3.15)
 project(ChickenVillage-3D)
 
 # Set C++ standard to C++17
+# Use C++17 for the entire project.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 
 
 # Find the libraries we just installed via vcpkg
+# Find the required graphics libraries.
 find_package(OpenGL REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(GLEW CONFIG REQUIRED)
@@ -19,6 +22,16 @@ find_package(tinyobjloader CONFIG REQUIRED)
 
 # Automatically grab ALL .cpp files from the src/ folder and its subfolders (including src/objects/)
 file(GLOB_RECURSE SOURCES "src/*.cpp")
+# Compile all environment source files.
+add_executable(ChickenVillage
+    src/main.cpp
+    src/graphics/Mesh.cpp
+    src/objects/Building.cpp
+    src/objects/Road.cpp
+    src/objects/Tree.cpp
+    src/objects/Environment.cpp
+    src/objects/RaceTrack.cpp
+    src/objects/ChickenCoop.cpp
 
 # Create the executable
 add_executable(ChickenVillage ${SOURCES}
@@ -46,3 +59,16 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
         COMMENT "Copying model assets beside ChickenVillage.exe"
     )
 endif()
+# Allow source files to include headers from include/.
+target_include_directories(ChickenVillage PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# Link the required OpenGL libraries.
+target_link_libraries(ChickenVillage PRIVATE
+    glfw
+    GLEW::GLEW
+    OpenGL::GL
+    glm::glm
+)
+)
