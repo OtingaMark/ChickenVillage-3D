@@ -371,9 +371,16 @@ namespace
 
 int main()
 {
-    // Force GLFW to use X11. This is required by the current WSL setup.
-    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+    // Print detailed GLFW errors to help diagnose initialization failures.
+    glfwSetErrorCallback(
+        [](int error, const char* description)
+        {
+            std::cerr << "GLFW Error " << error
+                      << ": " << description << '\n';
+        }
+    );
 
+    // Let GLFW select the native platform (Win32 on Windows).
     if (!glfwInit())
     {
         std::cerr << "Failed to initialize GLFW.\n";
