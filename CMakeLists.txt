@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.20)
 
 project(ChickenVillage LANGUAGES CXX)
@@ -24,6 +23,16 @@ add_executable(ChickenVillage
     src/objects/Environment.cpp
     src/objects/RaceTrack.cpp
     src/objects/ChickenCoop.cpp
+
+    src/core/Window.cpp
+    src/core/Shader.cpp
+
+    src/graphics/Camera.cpp
+    src/graphics/Mesh.cpp
+)
+
+target_include_directories(ChickenVillage PRIVATE
+    include
 )
 
 # Allow source files to include headers from include/.
@@ -37,4 +46,5 @@ target_link_libraries(ChickenVillage PRIVATE
     GLEW::GLEW
     OpenGL::GL
     glm::glm
+)
 )
