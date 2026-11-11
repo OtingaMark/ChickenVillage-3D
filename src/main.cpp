@@ -1,6 +1,8 @@
 
 #include <iostream>
 #include <vector>
+ #include "objects/Chicken.h"
+ #include "graphics/ModelLoader.h"
 
 // OpenGL and window management libraries
 #include <GL/glew.h>
@@ -1055,13 +1057,96 @@ int main()
     };
 
     // --------------------------------------------------
-    // 6. CREATE THE CUBE MESH
-    //
-    // The Mesh class handles the VAO, VBO and EBO.
-    // We only need to provide the vertices and indices.
+    // 6. LOAD THE BIRD MODELS
+    // Use the cube geometry as a fallback until the OBJ is available.
     // --------------------------------------------------
 
-    Mesh cube(vertices, indices);
+    // Keep separate CPU-side geometry for each model so every Chicken owns an
+    // independent GPU mesh and can be positioned and animated on its own.
+    std::vector<Vertex> babyVerts;
+    std::vector<unsigned int> babyIdx;
+    std::vector<Vertex> adultVerts;
+    std::vector<unsigned int> adultIdx;
+    std::vector<Vertex> regularVerts;
+    std::vector<unsigned int> regularIdx;
+    std::vector<Vertex> duckVerts;
+    std::vector<unsigned int> duckIdx;
+
+    // ModelLoader recognizes each filename and applies its corresponding height
+    // cutoff and palette while converting the OBJ vertices.
+    if (ModelLoader::LoadObj(
+            "assets/BabySpecialChick.obj", babyVerts, babyIdx))
+    {
+        std::cout << "Successfully loaded BabySpecialChick.obj!" << std::endl;
+    }
+    else
+    {
+        std::cerr << "Failed to load BabySpecialChick.obj. Falling back to cube."
+                  << std::endl;
+        babyVerts = vertices;
+        babyIdx = indices;
+    }
+
+    if (ModelLoader::LoadObj(
+            "assets/AdultSpecialChick.obj", adultVerts, adultIdx))
+    {
+        std::cout << "Successfully loaded AdultSpecialChick.obj!" << std::endl;
+    }
+    else
+    {
+        std::cerr << "Failed to load AdultSpecialChick.obj. Falling back to cube."
+                  << std::endl;
+        adultVerts = vertices;
+        adultIdx = indices;
+    }
+
+    if (ModelLoader::LoadObj(
+            "assets/RegularChicken.obj", regularVerts, regularIdx))
+    {
+        std::cout << "Successfully loaded RegularChicken.obj!" << std::endl;
+    }
+    else
+    {
+        std::cerr << "Failed to load RegularChicken.obj. Falling back to cube."
+                  << std::endl;
+        regularVerts = vertices;
+        regularIdx = indices;
+    }
+
+    // Load the villain duck as its own mesh; the Smart Loader recognizes "Duck"
+    // in this path and applies the purple-and-neon-green palette with a 0.8f cutoff.
+    if (ModelLoader::LoadObj(
+            "assets/VillainDuck.obj", duckVerts, duckIdx))
+    {
+        std::cout << "Successfully loaded VillainDuck.obj!" << std::endl;
+    }
+    else
+    {
+        std::cerr << "Failed to load VillainDuck.obj. Falling back to cube."
+                  << std::endl;
+        duckVerts = vertices;
+        duckIdx = indices;
+    }
+
+    // Place the baby, adult, regular chicken, and villain duck in a left-to-right
+    // lineup for a clear portfolio comparison. A shared half-scale keeps their
+    // display size consistent; adjust Y if a model origin differs from the ground.
+    Chicken babyChick(babyVerts, babyIdx);
+    babyChick.setPosition(glm::vec3(-3.0f, 0.0f, 0.0f));
+    babyChick.setScale(glm::vec3(0.5f));
+
+    Chicken adultChick(adultVerts, adultIdx);
+    adultChick.setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
+    adultChick.setScale(glm::vec3(0.5f));
+
+    Chicken regularChick(regularVerts, regularIdx);
+    regularChick.setPosition(glm::vec3(3.0f, 0.0f, 0.0f));
+    regularChick.setScale(glm::vec3(0.5f));
+
+    // Keep the villain duck at the far right of the lineup for easy comparison.
+    Chicken villainDuck(duckVerts, duckIdx);
+    villainDuck.setPosition(glm::vec3(6.0f, 0.0f, 0.0f));
+    villainDuck.setScale(glm::vec3(0.5f));
 
     // --------------------------------------------------
     // 7. CONFIGURE THE LIGHTING
@@ -1085,11 +1170,10 @@ int main()
     // General illumination across all surfaces.
     float ambientStrength = 0.35f;
 
-    // Controls the intensity of reflected highlights.
-    float specularStrength = 0.25f;
-
-    // Controls how concentrated the highlights appear.
-    float shininess = 48.0f;
+    // Strong specular highlights and high shininess create a bright, concentrated
+    // metallic shine on the gold vertices under the scene light.
+    float specularStrength = 0.8f;
+    float shininess = 128.0f;
 
     // --------------------------------------------------
     // 8. INITIALIZE FRAME TIMING
@@ -1126,19 +1210,6 @@ int main()
 
         // Clear the previous frame.
         window.clear();
-
-        // --------------------------------------------------
-        // 10. MODEL TRANSFORMATION
-        // Rotates the cube around its centre.
-        // --------------------------------------------------
-
-        glm::mat4 model(1.0f);
-
-        model = glm::rotate(
-            model,
-            currentFrame,
-            glm::vec3(0.5f, 1.0f, 0.0f)
-        );
 
         // --------------------------------------------------
         // 11. CAMERA VIEW MATRIX
@@ -1181,8 +1252,7 @@ int main()
 
         shader.use();
 
-        // Send transformation matrices to the GPU.
-        shader.setMat4("model", model);
+        // Send camera transformation matrices to the GPU.
         shader.setMat4("view", view);
         shader.setMat4("projection", projection);
 
@@ -1198,12 +1268,16 @@ int main()
         shader.setFloat("specularStrength", specularStrength);
         shader.setFloat("shininess", shininess);
 
-        // --------------------------------------------------
-        // 14. DRAW THE CUBE
-        // The Mesh class handles the actual GPU drawing.
-        // --------------------------------------------------
-
-        cube.draw();
+        // Update and draw each chicken with the same frame delta for smooth,
+        // frame-rate-independent animation across the three models.
+        babyChick.update(deltaTime);
+        babyChick.draw(shader);
+        adultChick.update(deltaTime);
+        adultChick.draw(shader);
+        regularChick.update(deltaTime);
+        regularChick.draw(shader);
+        villainDuck.update(deltaTime);
+        villainDuck.draw(shader);
 
         // Display the completed frame.
         window.swapBuffers();
