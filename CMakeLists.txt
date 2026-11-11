@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.20)
 
 project(ChickenVillage LANGUAGES CXX)
@@ -32,8 +31,7 @@ add_executable(ChickenVillage
     src/objects/ChickenCoop.cpp
     src/objects/Environment.cpp
     src/objects/RaceTrack.cpp
-    src/objects/Road.cpp
-    src/objects/Tree.cpp
+    src/objects/ChickenCoop.cpp
 )
 
 target_include_directories(ChickenVillage PRIVATE
@@ -45,4 +43,5 @@ target_link_libraries(ChickenVillage PRIVATE
     GLEW::GLEW
     OpenGL::GL
     glm::glm
+)
 )
