@@ -83,4 +83,3 @@ target_link_libraries(ChickenVillage PRIVATE
     OpenGL::GL
     glm::glm
 )
-)
