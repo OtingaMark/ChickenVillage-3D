@@ -1,0 +1,27 @@
+#ifndef CHARACTER_FACTORY_H
+#define CHARACTER_FACTORY_H
+
+#include "graphics/Mesh.h"
+
+#include <glm/glm.hpp>
+
+#include <string>
+#include <vector>
+
+namespace CharacterFactory
+{
+    void createChicken(
+        std::vector<Vertex>& vertices,
+        std::vector<unsigned int>& indices,
+        glm::vec3 bodyColour
+    );
+
+    bool loadCharacter(
+        const std::string& path,
+        std::vector<Vertex>& vertices,
+        std::vector<unsigned int>& indices,
+        glm::vec3 fallbackColour
+    );
+}
+
+#endif

@@ -677,7 +677,6 @@ namespace
         const glm::vec3 wood(0.30f, 0.16f, 0.075f);
         const glm::vec3 post(0.24f, 0.12f, 0.055f);
 
-        // Back fence.
         for (int i = 0; i <= 8; ++i)
         {
             const float x = -6.0f + i * 1.5f;
@@ -700,7 +699,6 @@ namespace
             {6.0f, 0.44f, -4.86f},
             wood);
 
-        // Side fences.
         for (int side : {-1, 1})
         {
             const float x = side * 6.0f;
@@ -727,6 +725,131 @@ namespace
                 {x + 0.07f, 0.44f, 0.8f},
                 wood);
         }
+    }
+
+    // ============================================================
+    // FARM PROP DECORATIONS
+    // ============================================================
+
+    void addBench(
+        std::vector<Vertex>& vertices,
+        std::vector<unsigned int>& indices,
+        const glm::vec3& center,
+        float yaw)
+    {
+        const glm::vec3 wood(0.48f, 0.32f, 0.18f);
+        const glm::vec3 metal(0.42f, 0.44f, 0.46f);
+
+        const glm::mat4 rotation = glm::rotate(
+            glm::mat4(1.0f),
+            yaw,
+            glm::vec3(0.0f, 1.0f, 0.0f)
+        );
+
+        const glm::vec3 offsets[] = {
+            {-0.7f, 0.0f, 0.0f},
+            {0.7f, 0.0f, 0.0f},
+            {-0.7f, 0.0f, -0.3f},
+            {0.7f, 0.0f, -0.3f}
+        };
+
+        for (const glm::vec3& offset : offsets)
+        {
+            glm::vec3 leg = glm::vec3(
+                rotation * glm::vec4(offset, 1.0f)
+            ) + center;
+
+            box(
+                vertices, indices,
+                {leg.x - 0.06f, 0.0f, leg.z - 0.06f},
+                {leg.x + 0.06f, 0.45f, leg.z + 0.06f},
+                metal
+            );
+        }
+
+        glm::vec3 seatCenter = glm::vec3(
+            rotation * glm::vec4(0.0f, 0.42f, 0.0f, 1.0f)
+        ) + center;
+
+        box(
+            vertices, indices,
+            {seatCenter.x - 0.85f, seatCenter.y - 0.08f, seatCenter.z - 0.18f},
+            {seatCenter.x + 0.85f, seatCenter.y + 0.08f, seatCenter.z + 0.18f},
+            wood
+        );
+
+        glm::vec3 backCenter = glm::vec3(
+            rotation * glm::vec4(0.0f, 0.88f, -0.22f, 1.0f)
+        ) + center;
+
+        box(
+            vertices, indices,
+            {backCenter.x - 0.80f, backCenter.y - 0.32f, backCenter.z - 0.08f},
+            {backCenter.x + 0.80f, backCenter.y + 0.08f, backCenter.z + 0.08f},
+            wood
+        );
+    }
+
+    void addHayBale(
+        std::vector<Vertex>& vertices,
+        std::vector<unsigned int>& indices,
+        const glm::vec3& center,
+        float scale = 1.0f)
+    {
+        const glm::vec3 hay(0.76f, 0.62f, 0.24f);
+        const glm::vec3 band(0.54f, 0.34f, 0.16f);
+
+        box(
+            vertices, indices,
+            {center.x - 0.42f * scale, center.y, center.z - 0.28f * scale},
+            {center.x + 0.42f * scale, center.y + 0.48f * scale, center.z + 0.28f * scale},
+            hay
+        );
+
+        box(
+            vertices, indices,
+            {center.x - 0.46f * scale, center.y + 0.17f * scale, center.z - 0.30f * scale},
+            {center.x + 0.46f * scale, center.y + 0.20f * scale, center.z + 0.30f * scale},
+            band
+        );
+    }
+
+    void addFenceLine(
+        std::vector<Vertex>& vertices,
+        std::vector<unsigned int>& indices,
+        float startX,
+        float endX,
+        float z,
+        float height = 0.9f)
+    {
+        const glm::vec3 wood(0.31f, 0.17f, 0.08f);
+        const glm::vec3 post(0.26f, 0.14f, 0.07f);
+
+        const int count = 10;
+        for (int i = 0; i <= count; ++i)
+        {
+            const float x = startX + (endX - startX) * i / count;
+            box(
+                vertices, indices,
+                {x - 0.08f, 0.0f, z - 0.08f},
+                {x + 0.08f, height, z + 0.08f},
+                post
+            );
+        }
+
+        box(
+            vertices, indices,
+            {startX, 0.48f, z - 0.08f},
+            {endX, 0.60f, z + 0.08f},
+            wood
+        );
+
+        box(
+            vertices, indices,
+            {startX, 0.20f, z - 0.08f},
+            {endX, 0.32f, z + 0.08f},
+            wood
+        );
     }
 
     // ============================================================
@@ -843,6 +966,23 @@ namespace
                 501 + i * 7
             );
         }
+
+        // --------------------------------------------------------
+        // 7. Farm props and spectator details
+        // --------------------------------------------------------
+
+        addBench(vertices, indices, {-5.5f, 0.0f, 9.0f}, 0.25f);
+        addBench(vertices, indices, {5.5f, 0.0f, 9.5f}, -0.2f);
+        addBench(vertices, indices, {12.0f, 0.0f, -13.0f}, 0.12f);
+
+        addHayBale(vertices, indices, {-9.5f, 0.0f, 0.5f}, 1.2f);
+        addHayBale(vertices, indices, {-8.0f, 0.0f, 2.5f}, 0.9f);
+        addHayBale(vertices, indices, {10.0f, 0.0f, -7.5f}, 1.05f);
+        addHayBale(vertices, indices, {15.0f, 0.0f, 1.5f}, 0.85f);
+
+        addFenceLine(vertices, indices, -12.0f, 12.0f, 21.5f, 1.0f);
+        addFenceLine(vertices, indices, -10.5f, -5.0f, -19.0f, 1.1f);
+        addFenceLine(vertices, indices, 6.0f, 12.0f, -19.0f, 1.1f);
 
         return Mesh(vertices, indices);
     }

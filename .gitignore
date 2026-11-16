@@ -1,10 +1,21 @@
+
+# Build directories
 build/
-.vscode/
-.vs/
 cmake-build-*/
+.vs/
+.vscode/
+
+# Executables and compiled object files
 *.exe
 *.o
-*.obj
 
+# Ignore OBJ files generally, but retain our 3D character models.
+*.obj
+!assets/*.obj
+!assets/models/*.obj
+
+# Dependencies
 vcpkg/
-build/
+
+# Temporary diagnostic files
+cmake-error.txt

@@ -1,39 +1,73 @@
+
 #ifndef CHICKEN_H
 #define CHICKEN_H
 
 #include "graphics/Mesh.h"
-#include "core/Shader.h" // So we can pass the shader to the draw function
+#include "core/Shader.h"
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <memory> // For std::unique_ptr
 
-class Chicken {
+#include <memory>
+#include <vector>
+
+// Available animation states for a chicken.
+enum class ChickenAnimation
+{
+    Idle,
+    Walking,
+    Running
+};
+
+class Chicken
+{
 private:
-    // We use a "smart pointer" (unique_ptr) to hold the Mesh. 
-    // ELI5: It automatically deletes the 3D data from the GPU's memory 
-    // when the Chicken is destroyed, preventing memory leaks!
     std::unique_ptr<Mesh> mesh;
 
-    // Transform: Where the chicken is, how it's rotated, and how big it is
+    // Original position and current position.
+    glm::vec3 basePosition;
     glm::vec3 position;
-    glm::vec3 rotation; // Measured in radians
+
+    // Original rotation and current rotation.
+    glm::vec3 baseRotation;
+    glm::vec3 rotation;
+
     glm::vec3 scale;
 
-public:
-    // Constructor: Builds the chicken using 3D vertex data
-    Chicken(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+    // Animation information.
+    ChickenAnimation animation;
+    float animationTime;
+    float travelDistance;
 
-    // Update: Called every frame. This is where we will put animation logic later!
+public:
+    Chicken(
+        const std::vector<Vertex>& vertices,
+        const std::vector<unsigned int>& indices
+    );
+
+    // Updates animation using elapsed frame time.
     void update(float deltaTime);
 
-    // Draw: Tells the GPU to draw this specific chicken
+    // Renders the chicken.
     void draw(Shader& shader) const;
 
-    // Helper functions to move the chicken around later
-    void setPosition(const glm::vec3& newPos) { position = newPos; }
-    void setScale(const glm::vec3& newScale) { scale = newScale; }
-    glm::vec3 getPosition() const { return position; }
-    glm::vec3 getScale() const { return scale; }
+    // Position controls.
+    void setPosition(const glm::vec3& newPosition);
+
+    glm::vec3 getPosition() const;
+
+    // Rotation controls.
+    void setRotation(const glm::vec3& newRotation);
+
+    // Size controls.
+    void setScale(const glm::vec3& newScale);
+
+    glm::vec3 getScale() const;
+
+    // Animation controls.
+    void setAnimation(ChickenAnimation newAnimation);
+
+    ChickenAnimation getAnimation() const;
 };
 
 #endif

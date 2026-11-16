@@ -1,3 +1,4 @@
+
 #include "core/Shader.h"
 
 #include <iostream>
@@ -166,4 +167,9 @@ void Shader::setFloat(
 bool Shader::isValid() const
 {
     return programID != 0;
+}
+
+GLuint Shader::getID() const
+{
+    return programID;
 }

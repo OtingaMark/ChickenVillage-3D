@@ -1,3 +1,4 @@
+
 #include "graphics/Camera.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -6,17 +7,36 @@
 #include <algorithm>
 #include <cmath>
 
+
+// =============================================================
+// PHASE 1: CAMERA INITIALISATION
+// =============================================================
+
+/*
+The camera starts above and away from the village.
+
+This provides a wider initial view of the environment,
+instead of starting directly beside the farmhouse.
+*/
+
 Camera::Camera()
-    : position(2.0f, 2.0f, 3.0f),
-      front(-0.485f, -0.485f, -0.728f),
+    : position(20.0f, 13.0f, 26.0f),
+      front(-0.58f, -0.37f, -0.73f),
       up(0.0f, 1.0f, 0.0f),
       right(1.0f, 0.0f, 0.0f),
       worldUp(0.0f, 1.0f, 0.0f),
-      yaw(-123.7f),
-      pitch(-29.0f),
-      movementSpeed(3.0f),
+
+      // Initial viewing direction.
+      yaw(-128.0f),
+      pitch(-22.0f),
+
+      // Camera movement settings.
+      movementSpeed(7.0f),
       mouseSensitivity(0.1f),
-      zoom(45.0f),
+
+      // Wider starting field of view.
+      zoom(55.0f),
+
       lastMouseX(0.0f),
       lastMouseY(0.0f),
       firstMouse(true)
@@ -24,27 +44,66 @@ Camera::Camera()
     updateCameraVectors();
 }
 
+
+// =============================================================
+// PHASE 2: CONNECT CAMERA TO THE WINDOW
+// =============================================================
+
+/*
+This function connects the camera to GLFW.
+
+The mouse cursor is captured so that mouse movement
+can control the viewing direction.
+*/
+
 void Camera::attachToWindow(GLFWwindow* window)
 {
-    // Store this Camera object inside the GLFW window
     glfwSetWindowUserPointer(window, this);
 
-    // Capture mouse cursor
-    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    // Capture the mouse cursor.
+    glfwSetInputMode(
+        window,
+        GLFW_CURSOR,
+        GLFW_CURSOR_DISABLED
+    );
 
-    // Register mouse movement callback
-    glfwSetCursorPosCallback(window, mouseCallback);
+    // Register mouse movement callback.
+    glfwSetCursorPosCallback(
+        window,
+        mouseCallback
+    );
 
-    // Register mouse scroll callback
-    glfwSetScrollCallback(window, scrollCallback);
+    // Register mouse scroll callback.
+    glfwSetScrollCallback(
+        window,
+        scrollCallback
+    );
 }
+
+
+// =============================================================
+// PHASE 3: KEYBOARD CAMERA MOVEMENT
+// =============================================================
+
+/*
+W - Move forward.
+S - Move backward.
+A - Move left.
+D - Move right.
+SPACE - Move upward.
+LEFT CTRL - Move downward.
+
+deltaTime ensures movement speed is consistent
+even when the frame rate changes.
+*/
 
 void Camera::processKeyboard(
     GLFWwindow* window,
     float deltaTime
 )
 {
-    float velocity = movementSpeed * deltaTime;
+    float velocity =
+        movementSpeed * deltaTime;
 
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
     {
@@ -77,6 +136,18 @@ void Camera::processKeyboard(
     }
 }
 
+
+// =============================================================
+// PHASE 4: CAMERA VIEW AND PROJECTION
+// =============================================================
+
+/*
+The view matrix determines what the camera sees.
+
+The projection matrix determines how the 3D world
+is displayed on the 2D screen.
+*/
+
 glm::mat4 Camera::getViewMatrix() const
 {
     return glm::lookAt(
@@ -86,25 +157,43 @@ glm::mat4 Camera::getViewMatrix() const
     );
 }
 
-glm::mat4 Camera::getProjectionMatrix(float aspectRatio) const
+glm::mat4 Camera::getProjectionMatrix(
+    float aspectRatio
+) const
 {
     return glm::perspective(
         glm::radians(zoom),
         aspectRatio,
         0.1f,
-        100.0f
+        150.0f
     );
 }
+
+
+// =============================================================
+// PHASE 5: MOUSE CAMERA ROTATION
+// =============================================================
+
+/*
+Horizontal mouse movement changes yaw.
+
+Vertical mouse movement changes pitch.
+
+Together, these allow the user to look around
+the village in any direction.
+*/
 
 void Camera::processMouseMovement(
     float xpos,
     float ypos
 )
 {
+    // Initialise mouse position on the first movement.
     if (firstMouse)
     {
         lastMouseX = xpos;
         lastMouseY = ypos;
+
         firstMouse = false;
         return;
     }
@@ -121,30 +210,65 @@ void Camera::processMouseMovement(
     yaw += xOffset;
     pitch += yOffset;
 
-    // Prevent the camera from flipping upside down
-    pitch = std::clamp(pitch, -89.0f, 89.0f);
+    // Prevent the camera from flipping upside down.
+    pitch = std::clamp(
+        pitch,
+        -89.0f,
+        89.0f
+    );
 
     updateCameraVectors();
 }
+
+
+// =============================================================
+// PHASE 6: MOUSE SCROLL / CAMERA ZOOM
+// =============================================================
+
+/*
+The mouse scroll wheel adjusts the field of view.
+
+Smaller values zoom in.
+Larger values zoom out.
+*/
 
 void Camera::processMouseScroll(float yOffset)
 {
     zoom -= yOffset;
 
-    zoom = std::clamp(zoom, 1.0f, 60.0f);
+    zoom = std::clamp(
+        zoom,
+        20.0f,
+        65.0f
+    );
 }
+
+
+// =============================================================
+// PHASE 7: UPDATE CAMERA DIRECTION VECTORS
+// =============================================================
+
+/*
+Yaw and pitch are converted into a direction vector.
+
+The direction vector is then used to calculate
+the camera's front, right and up directions.
+*/
 
 void Camera::updateCameraVectors()
 {
     glm::vec3 newFront;
 
-    newFront.x = std::cos(glm::radians(yaw)) *
-                 std::cos(glm::radians(pitch));
+    newFront.x =
+        std::cos(glm::radians(yaw)) *
+        std::cos(glm::radians(pitch));
 
-    newFront.y = std::sin(glm::radians(pitch));
+    newFront.y =
+        std::sin(glm::radians(pitch));
 
-    newFront.z = std::sin(glm::radians(yaw)) *
-                 std::cos(glm::radians(pitch));
+    newFront.z =
+        std::sin(glm::radians(yaw)) *
+        std::cos(glm::radians(pitch));
 
     front = glm::normalize(newFront);
 
@@ -157,6 +281,16 @@ void Camera::updateCameraVectors()
     );
 }
 
+
+// =============================================================
+// PHASE 8: GLFW MOUSE CALLBACKS
+// =============================================================
+
+/*
+GLFW calls these functions automatically when
+the mouse moves or the scroll wheel is used.
+*/
+
 void Camera::mouseCallback(
     GLFWwindow* window,
     double xpos,
@@ -164,7 +298,9 @@ void Camera::mouseCallback(
 )
 {
     Camera* camera =
-        static_cast<Camera*>(glfwGetWindowUserPointer(window));
+        static_cast<Camera*>(
+            glfwGetWindowUserPointer(window)
+        );
 
     if (camera != nullptr)
     {
@@ -182,7 +318,9 @@ void Camera::scrollCallback(
 )
 {
     Camera* camera =
-        static_cast<Camera*>(glfwGetWindowUserPointer(window));
+        static_cast<Camera*>(
+            glfwGetWindowUserPointer(window)
+        );
 
     if (camera != nullptr)
     {
@@ -191,6 +329,11 @@ void Camera::scrollCallback(
         );
     }
 }
+
+
+// =============================================================
+// PHASE 9: GET CAMERA POSITION
+// =============================================================
 
 glm::vec3 Camera::getPosition() const
 {

@@ -1,3 +1,4 @@
+
 #ifndef SHADER_H
 #define SHADER_H
 
@@ -43,6 +44,9 @@ public:
     ) const;
 
     bool isValid() const;
+
+    // Allows other rendering classes to access the shader program ID.
+    GLuint getID() const;
 };
 
 #endif

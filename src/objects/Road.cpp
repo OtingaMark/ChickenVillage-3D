@@ -47,14 +47,16 @@ namespace
         std::vector<unsigned int> ix;
 
         const RoadPoint controls[] = {
-            { 0.00f, 10.0f, 1.85f },
-            { 0.15f,  8.0f, 1.72f },
-            {-0.12f,  6.0f, 1.55f },
-            { 0.12f,  4.0f, 1.42f },
-            { 0.05f,  2.0f, 1.20f }
+            { 0.00f, 12.0f, 2.20f },
+            { 0.35f,  9.5f, 2.00f },
+            { 0.20f,  7.0f, 1.85f },
+            { 1.10f,  4.2f, 1.70f },
+            { 1.40f,  1.0f, 1.55f },
+            { 2.40f, -2.0f, 1.40f },
+            { 4.20f, -7.0f, 1.80f }
         };
 
-        constexpr int controlCount = 4;
+        constexpr int controlCount = 6;
         constexpr int steps = 16;
         constexpr float y = -0.025f;
 

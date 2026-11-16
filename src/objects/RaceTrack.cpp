@@ -562,6 +562,54 @@ namespace
         }
     }
 
+    // Add a few simple race obstacles and visual props near the lane.
+    void addRaceProps(
+        std::vector<Vertex>& vertices,
+        std::vector<unsigned int>& indices
+    )
+    {
+        const glm::vec3 barrel(0.44f, 0.24f, 0.12f);
+        const glm::vec3 marker(0.84f, 0.78f, 0.25f);
+
+        const glm::vec3 positions[] = {
+            {-5.0f, 0.0f, -13.5f},
+            {0.0f, 0.0f, -16.0f},
+            {5.0f, 0.0f, -13.5f}
+        };
+
+        for (const glm::vec3& pos : positions)
+        {
+            addBox(
+                vertices, indices,
+                {pos.x - 0.26f, -0.04f, pos.z - 0.26f},
+                {pos.x + 0.26f, 0.45f, pos.z + 0.26f},
+                barrel
+            );
+
+            addBox(
+                vertices, indices,
+                {pos.x - 0.05f, 0.38f, pos.z - 0.05f},
+                {pos.x + 0.05f, 0.80f, pos.z + 0.05f},
+                marker
+            );
+        }
+
+        // A small bundle of straw markers by the finish gate.
+        addBox(
+            vertices, indices,
+            {7.05f, 0.0f, -12.3f},
+            {7.50f, 0.55f, -11.9f},
+            {0.76f, 0.63f, 0.29f}
+        );
+
+        addBox(
+            vertices, indices,
+            {10.95f, 0.0f, -12.3f},
+            {11.40f, 0.55f, -11.9f},
+            {0.76f, 0.63f, 0.29f}
+        );
+    }
+
     // Assemble the complete racing track into one mesh.
     Mesh createTrack()
     {
@@ -573,6 +621,7 @@ namespace
         addLaneSeparators(vertices, indices);
         addFinishLine(vertices, indices);
         addStartFinishGate(vertices, indices);
+        addRaceProps(vertices, indices);
         addSpectatorArea(vertices, indices);
 
         return Mesh(vertices, indices);
