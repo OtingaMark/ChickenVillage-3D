@@ -4,6 +4,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <utility>
 #include <vector>
 
 namespace
@@ -99,17 +100,13 @@ namespace
             }
         }
 
-        // Main wooden body.
-        box(v,ix,
-            {-1.25f,0.25f,-0.95f},
-            { 1.25f,1.85f, 0.95f},
-            wood);
-
-        // Front entrance.
-        box(v,ix,
-            {-0.42f,0.25f,0.96f},
-            { 0.42f,1.25f,1.02f},
-            opening);
+        // Side posts and a header leave a real open doorway instead of a painted-on opening.
+        box(v,ix,{-1.25f,0.25f,-0.95f},{-0.42f,1.85f,0.95f},wood);
+        box(v,ix,{ 0.42f,0.25f,-0.95f},{ 1.25f,1.85f,0.95f},wood);
+        box(v,ix,{-0.42f,0.25f,-0.95f},{ 0.42f,0.42f,0.95f},wood);
+        box(v,ix,{-0.42f,1.25f,-0.95f},{ 0.42f,1.85f,0.95f},wood);
+        // A dark rear panel makes the doorway read as a shallow interior space.
+        box(v,ix,{-0.42f,0.42f,-0.95f},{0.42f,1.25f,-0.90f},opening);
 
         // Small entrance ramp.
         box(v,ix,
@@ -170,15 +167,13 @@ namespace
             { 0.0f,2.58f,-0.96f},
             wood);
 
-        // Horizontal wooden boards on the front.
+        // Decorative front boards stop at the doorway edges, keeping the exit clear.
         for (int i=0; i<4; ++i)
         {
             float y=0.48f+i*0.32f;
-
-            box(v,ix,
-                {-1.28f,y,0.975f},
-                { 1.28f,y+0.035f,1.015f},
-                darkWood);
+            for(const auto& side : {std::pair<float,float>{-1.28f,-0.48f},
+                                    std::pair<float,float>{0.48f,1.28f}})
+                box(v,ix,{side.first,y,0.975f},{side.second,y+0.035f,1.015f},darkWood);
         }
 
         return Mesh(v,ix);

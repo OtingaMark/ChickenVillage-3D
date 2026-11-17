@@ -23,13 +23,57 @@ namespace
         unsigned int start =
             static_cast<unsigned int>(vertices.size());
 
-        vertices.push_back({a, color});
-        vertices.push_back({b, color});
-        vertices.push_back({c, color});
+        const glm::vec3 normal=glm::normalize(glm::cross(b-a,c-a));
+        vertices.push_back({a, color, normal});
+        vertices.push_back({b, color, normal});
+        vertices.push_back({c, color, normal});
 
         indices.insert(indices.end(), {
             start, start + 1, start + 2
         });
+    }
+
+    // Add a pointed, folded leaf as a small four-triangle mesh.
+    void addLeaf(std::vector<Vertex>& vertices,std::vector<unsigned int>& indices,
+                 const glm::vec3& base,float angle,float length,float width,
+                 float lift,const glm::vec3& color)
+    {
+        const glm::vec3 direction(std::cos(angle),lift,std::sin(angle));
+        const glm::vec3 tip=base+direction*length;
+        const glm::vec3 side(-std::sin(angle)*width,0.0f,std::cos(angle)*width);
+        const glm::vec3 ridge=(base+tip)*0.5f+glm::vec3(0.0f,width*0.55f,0.0f);
+        addTriangle(vertices,indices,base,ridge,base+side,color);
+        addTriangle(vertices,indices,base+side,ridge,tip,color*1.12f);
+        addTriangle(vertices,indices,base,base-side,ridge,color*0.82f);
+        addTriangle(vertices,indices,base-side,tip,ridge,color);
+    }
+
+    // Scatter individual leaf shapes over each rounded canopy clump.
+    void addLeafCover(std::vector<Vertex>& vertices,std::vector<unsigned int>& indices,
+                      const glm::vec3& center,const glm::vec3& radii,int count,
+                      const glm::vec3& baseColor,int seed)
+    {
+        for(int i=0;i<count;++i)
+        {
+            const float a=static_cast<float>(seed+i*17);
+            const auto rand01=[](float value)
+            {
+                const float n=std::sin(value*12.9898f)*43758.5453f;
+                return n-std::floor(n);
+            };
+            const float vertical=2.0f*rand01(a)-1.0f;
+            const float around=2.0f*PI*rand01(a+4.7f);
+            const float horizontal=std::sqrt(1.0f-vertical*vertical);
+            const glm::vec3 point=center+1.025f*glm::vec3(
+                horizontal*std::cos(around)*radii.x,
+                vertical*radii.y,
+                horizontal*std::sin(around)*radii.z);
+            const float tone=0.72f+rand01(a+3.2f)*0.50f;
+            addLeaf(vertices,indices,point,rand01(a+5.4f)*2.0f*PI,
+                    0.18f+rand01(a+6.1f)*0.16f,0.065f+rand01(a+8.2f)*0.035f,
+                    -0.20f+rand01(a+2.2f)*0.50f,
+                    glm::clamp(baseColor*tone,glm::vec3(0.0f),glm::vec3(1.0f)));
+        }
     }
 
     void addQuad(
@@ -173,6 +217,7 @@ namespace
             {1.25f, 0.85f, 1.15f},
             leaf
         );
+        addLeafCover(vertices,indices,{0.0f,3.5f,0.0f},{1.25f,0.85f,1.15f},64,leaf,variation*131+11);
 
         // Side canopy clusters create a fuller silhouette.
         addEllipsoid(
@@ -181,6 +226,7 @@ namespace
             {0.85f, 0.65f, 0.80f},
             leaf * 1.08f
         );
+        addLeafCover(vertices,indices,{-0.75f,3.2f,0.0f},{0.85f,0.65f,0.80f},38,leaf*1.08f,variation*137+23);
 
         addEllipsoid(
             vertices, indices,
@@ -188,6 +234,7 @@ namespace
             {0.85f, 0.70f, 0.80f},
             leaf * 0.88f
         );
+        addLeafCover(vertices,indices,{0.75f,3.25f,0.1f},{0.85f,0.70f,0.80f},38,leaf*0.88f,variation*149+37);
 
         addEllipsoid(
             vertices, indices,
@@ -195,6 +242,7 @@ namespace
             {0.85f, 0.55f, 0.85f},
             leaf * 1.12f
         );
+        addLeafCover(vertices,indices,{0.0f,4.05f,0.0f},{0.85f,0.55f,0.85f},40,leaf*1.12f,variation*157+41);
 
         return Mesh(vertices, indices);
     }

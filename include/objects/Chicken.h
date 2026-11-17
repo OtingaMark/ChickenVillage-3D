@@ -23,6 +23,10 @@ class Chicken
 {
 private:
     std::unique_ptr<Mesh> mesh;
+    // Head pivot is independent so the bird can peck, look around and nod.
+    std::unique_ptr<Mesh> headMesh;
+    // A separate paired leg mesh lets the feet alternate in gait animation.
+    std::unique_ptr<Mesh> legMesh;
 
     // Original position and current position.
     glm::vec3 basePosition;
@@ -42,7 +46,9 @@ private:
 public:
     Chicken(
         const std::vector<Vertex>& vertices,
-        const std::vector<unsigned int>& indices
+        const std::vector<unsigned int>& indices,
+        const std::vector<Vertex>& headVertices = {},
+        const std::vector<unsigned int>& headIndices = {}
     );
 
     // Updates animation using elapsed frame time.

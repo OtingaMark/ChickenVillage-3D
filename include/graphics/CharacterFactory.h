@@ -13,14 +13,20 @@ namespace CharacterFactory
     void createChicken(
         std::vector<Vertex>& vertices,
         std::vector<unsigned int>& indices,
-        glm::vec3 bodyColour
+        glm::vec3 bodyColour,
+        bool duck = false,
+        bool baby = false,
+        std::vector<Vertex>* headVertices = nullptr,
+        std::vector<unsigned int>* headIndices = nullptr
     );
 
     bool loadCharacter(
         const std::string& path,
         std::vector<Vertex>& vertices,
         std::vector<unsigned int>& indices,
-        glm::vec3 fallbackColour
+        glm::vec3 fallbackColour,
+        std::vector<Vertex>* headVertices = nullptr,
+        std::vector<unsigned int>* headIndices = nullptr
     );
 }
 

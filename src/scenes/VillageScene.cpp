@@ -4,7 +4,6 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <cmath>
 #include <vector>
 
 namespace
@@ -20,10 +19,13 @@ namespace
     {
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
+        std::vector<Vertex> headVertices;
+        std::vector<unsigned int> headIndices;
 
-        CharacterFactory::loadCharacter(path, vertices, indices, fallbackColour);
+        CharacterFactory::loadCharacter(path, vertices, indices, fallbackColour,
+                                        &headVertices,&headIndices);
 
-        auto chicken = std::make_unique<Chicken>(vertices, indices);
+        auto chicken = std::make_unique<Chicken>(vertices, indices,headVertices,headIndices);
         chicken->setPosition(position);
         chicken->setRotation(glm::vec3(0.0f, yaw, 0.0f));
         chicken->setScale(glm::vec3(scale));
@@ -32,21 +34,6 @@ namespace
         return chicken;
     }
 
-    glm::vec3 patrolPosition(
-        float time,
-        const glm::vec3& center,
-        float radiusX,
-        float radiusZ,
-        float phase = 0.0f,
-        float heightWave = 0.0f
-    )
-    {
-        return glm::vec3(
-            center.x + radiusX * std::sin(time + phase),
-            center.y + heightWave * std::sin(time * 2.0f + phase),
-            center.z + radiusZ * std::cos(time + phase)
-        );
-    }
 }
 
 VillageScene::VillageScene()
@@ -55,6 +42,9 @@ VillageScene::VillageScene()
       farmhouse(glm::vec3(0.0f, 0.0f, 0.0f)),
       chickenCoop(glm::vec3(-8.0f, 0.0f, -4.5f)),
       raceTrack(),
+      championshipBoard(glm::vec3(13.0f, 0.0f, -6.0f)),
+      hatchingEgg(glm::vec3(-8.0f, 0.58f, -7.20f)),
+      raceFans(),
       sceneTime(0.0f)
 {
     trees.emplace_back(glm::vec3(-24.0f, 0.0f, 2.0f), 1.25f, 0);
@@ -76,7 +66,7 @@ void VillageScene::createCharacters()
     babyChick = makeCharacter(
         "assets/BabySpecialChick.obj",
         glm::vec3(0.16f, 0.43f, 0.88f),
-        glm::vec3(-7.5f, 0.0f, -1.5f),
+        glm::vec3(-8.0f, 0.0f, -3.65f),
         0.55f,
         glm::radians(18.0f),
         ChickenAnimation::Idle
@@ -85,7 +75,7 @@ void VillageScene::createCharacters()
     adultChick = makeCharacter(
         "assets/AdultSpecialChick.obj",
         glm::vec3(0.20f, 0.48f, 0.88f),
-        glm::vec3(-1.5f, 0.0f, 0.5f),
+        glm::vec3(-4.0f, 0.0f, -3.0f),
         0.85f,
         glm::radians(12.0f),
         ChickenAnimation::Walking
@@ -94,7 +84,7 @@ void VillageScene::createCharacters()
     regularChick = makeCharacter(
         "assets/RegularChicken.obj",
         glm::vec3(0.95f, 0.72f, 0.18f),
-        glm::vec3(4.0f, 0.0f, -2.5f),
+        glm::vec3(-10.5f, 0.0f, -4.5f),
         0.85f,
         glm::radians(-6.0f),
         ChickenAnimation::Walking
@@ -103,7 +93,7 @@ void VillageScene::createCharacters()
     villainDuck = makeCharacter(
         "assets/VillainDuck.obj",
         glm::vec3(0.55f, 0.29f, 0.12f),
-        glm::vec3(9.0f, 0.0f, -3.0f),
+        glm::vec3(11.0f, 0.0f, -3.8f),
         0.85f,
         glm::radians(-18.0f),
         ChickenAnimation::Running
@@ -113,52 +103,8 @@ void VillageScene::createCharacters()
 void VillageScene::updateCharacterMotion(float deltaTime)
 {
     sceneTime += deltaTime;
-
-    const float cycle = std::fmod(sceneTime, 18.0f);
-
-    if (babyChick)
-    {
-        const glm::vec3 anchor(-7.5f, 0.0f, -1.5f);
-        babyChick->setPosition(
-            patrolPosition(sceneTime * 0.80f, anchor, 1.4f, 1.1f, 0.0f, 0.25f)
-        );
-        babyChick->setAnimation(
-            cycle < 8.0f ? ChickenAnimation::Idle : ChickenAnimation::Walking
-        );
-    }
-
-    if (adultChick)
-    {
-        const glm::vec3 anchor(-1.5f, 0.0f, 0.5f);
-        adultChick->setPosition(
-            patrolPosition(sceneTime * 1.05f, anchor, 3.5f, 2.0f, 0.8f, 0.35f)
-        );
-        adultChick->setAnimation(
-            cycle < 5.0f ? ChickenAnimation::Walking : ChickenAnimation::Running
-        );
-    }
-
-    if (regularChick)
-    {
-        const glm::vec3 anchor(4.0f, 0.0f, -2.5f);
-        regularChick->setPosition(
-            patrolPosition(sceneTime * 0.95f, anchor, 2.2f, 1.6f, 1.7f, 0.30f)
-        );
-        regularChick->setAnimation(
-            cycle < 12.0f ? ChickenAnimation::Walking : ChickenAnimation::Running
-        );
-    }
-
-    if (villainDuck)
-    {
-        const glm::vec3 anchor(9.0f, 0.0f, -3.0f);
-        villainDuck->setPosition(
-            patrolPosition(sceneTime * 1.30f, anchor, 5.8f, 3.6f, 1.2f, 0.40f)
-        );
-        villainDuck->setAnimation(
-            cycle < 6.0f ? ChickenAnimation::Running : ChickenAnimation::Walking
-        );
-    }
+    // CinematicController owns animal movement and collision resolution.
+    // Independent patrols here could move an animal through walls between shots.
 }
 
 void VillageScene::update(float deltaTime)
@@ -175,7 +121,14 @@ void VillageScene::drawEnvironment(GLuint shaderProgram) const
 {
     environment.draw(shaderProgram);
     road.draw(shaderProgram);
-    raceTrack.draw(shaderProgram);
+    // Hold the stadium back until race day; only the board and village appear earlier.
+    if(sceneTime>=115.0f)
+        raceTrack.draw(shaderProgram);
+    // Reveal the crowd with the starting-line coverage instead of during the hatching act.
+    if(sceneTime>=126.0f)
+        raceFans.draw(shaderProgram, sceneTime);
+    championshipBoard.draw(shaderProgram);
+    hatchingEgg.draw(shaderProgram);
     chickenCoop.draw(shaderProgram);
     farmhouse.draw(shaderProgram);
 
@@ -211,4 +164,9 @@ Chicken& VillageScene::getRegularChick()
 Chicken& VillageScene::getVillainDuck()
 {
     return *villainDuck;
+}
+
+HatchingEgg& VillageScene::getHatchingEgg()
+{
+    return hatchingEgg;
 }

@@ -17,8 +17,11 @@ namespace
         glm::vec3 centre,
         glm::vec3 dimensions,
         glm::vec3 colour,
-        int rings = 8,
-        int sectors = 12
+        // Lower tessellation keeps the birds' feathered surfaces visibly faceted
+        // under the warm trailer lighting instead of looking like plastic toys.
+        int rings = 10,
+        int sectors = 14,
+        float rotationZ = 0.0f
     )
     {
         unsigned int start = static_cast<unsigned int>(vertices.size());
@@ -37,18 +40,38 @@ namespace
                     std::sin(phi) * std::sin(theta)
                 );
 
-                glm::vec3 position = centre + normal * dimensions;
+                glm::vec3 local = normal * dimensions;
+                // A small Z rotation angles the layered wing and tail feathers.
+                const float c = std::cos(rotationZ);
+                const float s = std::sin(rotationZ);
+                glm::vec3 position = centre + glm::vec3(
+                    local.x * c - local.y * s,
+                    local.x * s + local.y * c,
+                    local.z
+                );
+                glm::vec3 rotatedNormal(
+                    normal.x * c - normal.y * s,
+                    normal.x * s + normal.y * c,
+                    normal.z
+                );
+
+                glm::vec3 surfaceNormal=glm::normalize(
+                    glm::vec3(
+                        rotatedNormal.x / dimensions.x,
+                        rotatedNormal.y / dimensions.y,
+                        rotatedNormal.z / dimensions.z
+                    )
+                );
+                surfaceNormal=glm::round(surfaceNormal*4.0f)*0.25f;
+                if(glm::dot(surfaceNormal,surfaceNormal)<0.05f)
+                    surfaceNormal=glm::normalize(rotatedNormal);
+                else
+                    surfaceNormal=glm::normalize(surfaceNormal);
 
                 vertices.push_back({
                     position,
                     colour,
-                    glm::normalize(
-                        glm::vec3(
-                            normal.x / dimensions.x,
-                            normal.y / dimensions.y,
-                            normal.z / dimensions.z
-                        )
-                    )
+                    surfaceNormal
                 });
             }
         }
@@ -131,49 +154,108 @@ namespace CharacterFactory
     void createChicken(
         std::vector<Vertex>& vertices,
         std::vector<unsigned int>& indices,
-        glm::vec3 bodyColour
+        glm::vec3 bodyColour,
+        bool duck,
+        bool baby,
+        std::vector<Vertex>* headVertices,
+        std::vector<unsigned int>* headIndices
     )
     {
         vertices.clear();
         indices.clear();
+        std::vector<Vertex> animatedHeadVertices;
+        std::vector<unsigned int> animatedHeadIndices;
+        std::vector<Vertex>& headV=headVertices ? *headVertices : animatedHeadVertices;
+        std::vector<unsigned int>& headIx=headIndices ? *headIndices : animatedHeadIndices;
+        headV.clear();
+        headIx.clear();
 
-        glm::vec3 featherColour = bodyColour * 0.78f;
-        glm::vec3 wingColour = bodyColour * 0.88f;
+        glm::vec3 featherColour = glm::clamp(bodyColour * 0.78f, glm::vec3(0.0f), glm::vec3(1.0f));
+        glm::vec3 wingColour = glm::clamp(bodyColour * 0.90f, glm::vec3(0.0f), glm::vec3(1.0f));
         glm::vec3 beakColour(1.0f, 0.48f, 0.04f);
-        glm::vec3 legColour(0.85f, 0.35f, 0.04f);
         glm::vec3 eyeColour(0.025f, 0.018f, 0.012f);
 
-        addEllipsoid(vertices, indices, glm::vec3(0.0f, 0.48f, 0.0f), glm::vec3(0.53f, 0.43f, 0.38f), bodyColour);
-        addEllipsoid(vertices, indices, glm::vec3(0.35f, 0.91f, 0.0f), glm::vec3(0.31f, 0.32f, 0.29f), bodyColour);
-        addEllipsoid(vertices, indices, glm::vec3(-0.02f, 0.55f, 0.34f), glm::vec3(0.34f, 0.20f, 0.10f), wingColour);
-        addEllipsoid(vertices, indices, glm::vec3(-0.02f, 0.55f, -0.34f), glm::vec3(0.34f, 0.20f, 0.10f), wingColour);
-        addEllipsoid(vertices, indices, glm::vec3(-0.48f, 0.75f, 0.0f), glm::vec3(0.12f, 0.23f, 0.12f), featherColour);
-        addEllipsoid(vertices, indices, glm::vec3(0.32f, 1.23f, 0.0f), glm::vec3(0.13f, 0.12f, 0.13f), glm::vec3(0.82f, 0.08f, 0.08f));
-        addEllipsoid(vertices, indices, glm::vec3(0.67f, 0.86f, 0.0f), glm::vec3(0.19f, 0.09f, 0.11f), beakColour);
-        addEllipsoid(vertices, indices, glm::vec3(0.48f, 1.00f, 0.255f), glm::vec3(0.055f, 0.065f, 0.035f), eyeColour, 6, 8);
-        addEllipsoid(vertices, indices, glm::vec3(0.48f, 1.00f, -0.255f), glm::vec3(0.055f, 0.065f, 0.035f), eyeColour, 6, 8);
+        // A rounded breast and neck replace the old cube-based silhouette.
+        addEllipsoid(vertices, indices, glm::vec3(0.0f, 0.50f, 0.0f),
+                     baby ? glm::vec3(0.48f,0.40f,0.39f) : glm::vec3(0.57f,0.45f,0.42f), bodyColour);
+        addEllipsoid(vertices, indices, glm::vec3(0.25f, 0.60f, 0.0f),
+                     baby ? glm::vec3(0.27f,0.30f,0.27f) : glm::vec3(0.34f,0.34f,0.33f),
+                     glm::clamp(bodyColour * 1.12f, glm::vec3(0.0f), glm::vec3(1.0f)));
+        const glm::vec3 headColour=duck
+            ? glm::clamp(bodyColour*1.16f+glm::vec3(0.05f,0.04f,0.01f),glm::vec3(0.0f),glm::vec3(1.0f))
+            : bodyColour;
+        addEllipsoid(headV, headIx, glm::vec3(0.30f, baby ? 0.91f : 0.88f, 0.0f),
+                     baby ? glm::vec3(0.35f,0.36f,0.31f) : glm::vec3(0.29f,0.31f,0.27f),headColour);
 
-        addCuboid(vertices, indices, glm::vec3(0.02f, 0.08f, 0.17f), glm::vec3(0.045f, 0.17f, 0.045f), legColour);
-        addCuboid(vertices, indices, glm::vec3(0.02f, 0.08f, -0.17f), glm::vec3(0.045f, 0.17f, 0.045f), legColour);
-        addCuboid(vertices, indices, glm::vec3(0.13f, -0.08f, 0.17f), glm::vec3(0.16f, 0.045f, 0.09f), legColour);
-        addCuboid(vertices, indices, glm::vec3(0.13f, -0.08f, -0.17f), glm::vec3(0.16f, 0.045f, 0.09f), legColour);
+        // Rounded wings have small overlapping feather vanes along their edges.
+        for (float side : {-1.0f, 1.0f})
+        {
+            addEllipsoid(vertices, indices, {-0.03f,0.53f,side*0.34f}, {0.34f,0.21f,0.12f}, wingColour);
+            for (int feather=0; feather<5; ++feather)
+            {
+                const float x=-0.31f+feather*0.13f;
+                const float y=0.39f+feather*0.035f;
+                const glm::vec3 tint=glm::clamp(wingColour*(0.88f+0.035f*feather),glm::vec3(0.0f),glm::vec3(1.0f));
+                addEllipsoid(vertices,indices,{x,y,side*0.435f},{0.15f,0.065f,0.045f},tint,10,16,0.18f);
+            }
+        }
+
+        // Three tapered tail plumes and a few back feathers break up the body outline.
+        for (int feather=0; feather<3; ++feather)
+        {
+            const float side=static_cast<float>(feather-1);
+            addEllipsoid(vertices,indices,{-0.49f,0.69f+0.09f*(1.0f-std::abs(side)),side*0.13f},
+                         {0.25f,0.085f,0.075f},featherColour,12,16,0.52f);
+        }
+        for (int feather=0; feather<4; ++feather)
+        {
+            addEllipsoid(vertices,indices,{-0.20f+feather*0.11f,0.84f,-0.02f},
+                         {0.16f,0.055f,0.12f},wingColour*0.92f,10,14,-0.22f);
+        }
+
+        // Comb, wattles, cheeks, eyes and a rounded bill give the head a bird-like profile.
+        if(!duck)
+        {
+            const glm::vec3 comb(0.78f,0.07f,0.08f);
+            addEllipsoid(headV, headIx, glm::vec3(0.22f, 1.17f, 0.0f), glm::vec3(0.11f, 0.14f, 0.12f), comb);
+            addEllipsoid(headV, headIx, glm::vec3(0.33f, 1.20f, 0.0f), glm::vec3(0.10f, 0.13f, 0.11f), comb);
+            addEllipsoid(headV, headIx, glm::vec3(0.43f, 1.15f, 0.0f), glm::vec3(0.085f, 0.10f, 0.09f), comb);
+            addEllipsoid(headV, headIx, glm::vec3(0.60f, 0.73f, 0.0f), glm::vec3(0.07f, 0.13f, 0.08f), comb);
+        }
+        // Ducks have broad, flatter bills; chickens retain the short rounded beak.
+        addEllipsoid(headV, headIx, glm::vec3(0.56f, 0.86f, 0.0f),
+                     duck ? glm::vec3(0.25f,0.075f,0.15f) : glm::vec3(0.20f,0.09f,0.12f), beakColour);
+        for (float side : {-1.0f,1.0f})
+        {
+            addEllipsoid(headV,headIx,{0.39f,0.91f,side*0.238f},{0.075f,0.085f,0.045f},{0.97f,0.94f,0.83f},10,16);
+            addEllipsoid(headV,headIx,{0.42f,0.91f,side*0.275f},{0.038f,0.052f,0.025f},eyeColour,10,16);
+            addEllipsoid(headV,headIx,{0.42f,0.93f,side*0.294f},{0.014f,0.018f,0.010f},{1.0f,1.0f,1.0f},8,12);
+        }
+
+        if(!headVertices || !headIndices)
+        {
+            const unsigned int base=static_cast<unsigned int>(vertices.size());
+            vertices.insert(vertices.end(),headV.begin(),headV.end());
+            for(unsigned int index:headIx) indices.push_back(base+index);
+        }
+        // The head is a separate mesh so the neck can nod during every stride.
     }
 
     bool loadCharacter(
         const std::string& path,
         std::vector<Vertex>& vertices,
         std::vector<unsigned int>& indices,
-        glm::vec3 fallbackColour
+        glm::vec3 fallbackColour,
+        std::vector<Vertex>* headVertices,
+        std::vector<unsigned int>* headIndices
     )
     {
-        if (ModelLoader::LoadObj(path, vertices, indices))
-        {
-            std::cout << "Loaded model: " << path << '\n';
-            return true;
-        }
-
-        std::cout << "Using generated character for: " << path << '\n';
-        createChicken(vertices, indices, fallbackColour);
-        return false;
+        // The checked-in OBJ files are cuboid placeholders. Use the rounded,
+        // feather-layered mesh until artist-authored character models are supplied.
+        std::cout << "Using organic procedural character for: " << path << '\n';
+        const bool isDuck=path.find("Duck")!=std::string::npos;
+        const bool isBaby=path.find("Baby")!=std::string::npos;
+        createChicken(vertices, indices, fallbackColour, isDuck, isBaby, headVertices, headIndices);
+        return true;
     }
 }

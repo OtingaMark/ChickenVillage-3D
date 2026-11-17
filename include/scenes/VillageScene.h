@@ -9,6 +9,9 @@
 #include "objects/Road.h"
 #include "objects/Tree.h"
 #include "objects/Chicken.h"
+#include "objects/ChampionshipBoard.h"
+#include "objects/HatchingEgg.h"
+#include "objects/RaceFans.h"
 
 #include <glm/glm.hpp>
 
@@ -28,6 +31,7 @@ public:
     Chicken& getAdultChick();
     Chicken& getRegularChick();
     Chicken& getVillainDuck();
+    HatchingEgg& getHatchingEgg();
 
 private:
     Environment environment;
@@ -35,6 +39,9 @@ private:
     Building farmhouse;
     ChickenCoop chickenCoop;
     RaceTrack raceTrack;
+    ChampionshipBoard championshipBoard;
+    HatchingEgg hatchingEgg;
+    RaceFans raceFans;
     std::vector<Tree> trees;
     float sceneTime;
 

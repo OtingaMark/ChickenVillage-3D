@@ -5,6 +5,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace
@@ -216,7 +217,8 @@ namespace
 
         int seed = 700;
 
-        for (int cluster = 0; cluster < 175; ++cluster)
+        // More, slightly taller tufts make blades visible around the paths and yard.
+        for (int cluster = 0; cluster < 280; ++cluster)
         {
             const float centerX =
                 -30.0f + randomValue(seed++) * 60.0f;
@@ -228,7 +230,7 @@ namespace
                 continue;
 
             const int tuftCount =
-                3 + static_cast<int>(randomValue(seed++) * 5.0f);
+                4 + static_cast<int>(randomValue(seed++) * 6.0f);
 
             for (int tuft = 0; tuft < tuftCount; ++tuft)
             {
@@ -248,10 +250,10 @@ namespace
                     continue;
 
                 const float height =
-                    0.17f + randomValue(seed++) * 0.23f;
+                    0.22f + randomValue(seed++) * 0.30f;
 
                 const float width =
-                    0.045f + randomValue(seed++) * 0.035f;
+                    0.050f + randomValue(seed++) * 0.040f;
 
                 addGrassTuft(
                     vertices,
@@ -681,6 +683,10 @@ namespace
         {
             const float x = -6.0f + i * 1.5f;
 
+            // Leave a broad east-side gate where the village road passes the yard.
+            if (x >= 3.0f && x <= 4.5f)
+                continue;
+
             box(
                 vertices, indices,
                 {x - 0.07f, 0.0f, -5.0f},
@@ -689,15 +695,13 @@ namespace
             );
         }
 
-        box(vertices, indices,
-            {-6.0f, 0.72f, -5.0f},
-            {6.0f, 0.88f, -4.86f},
-            wood);
-
-        box(vertices, indices,
-            {-6.0f, 0.30f, -5.0f},
-            {6.0f, 0.44f, -4.86f},
-            wood);
+        // The road route crosses through this gap instead of clipping the rails.
+        for (const auto& segment : {std::pair<float,float>{-6.0f,2.35f},
+                                    std::pair<float,float>{4.65f,6.0f}})
+        {
+            box(vertices,indices,{segment.first,0.72f,-5.0f},{segment.second,0.88f,-4.86f},wood);
+            box(vertices,indices,{segment.first,0.30f,-5.0f},{segment.second,0.44f,-4.86f},wood);
+        }
 
         for (int side : {-1, 1})
         {

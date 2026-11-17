@@ -49,9 +49,11 @@ PHASE 9: Cleanly terminate the application
 #include "graphics/Camera.h"
 #include "graphics/ModelLoader.h"
 #include "graphics/CharacterFactory.h"
+#include "graphics/CinematicTitles.h"
 
 // Scene composition.
 #include "scenes/VillageScene.h"
+#include "scenes/CinematicController.h"
 
 
 // =============================================================
@@ -596,6 +598,12 @@ int main()
     // ---------------------------------------------------------
 
     VillageScene villageScene;
+    CinematicController cinematic;
+    CinematicTitles cinematicTitles;
+    bool cinematicMode = true;
+    bool previousSpace = false;
+    bool previousR = false;
+    bool previousF = false;
 
 
     // =========================================================
@@ -709,18 +717,23 @@ int main()
 
         window.processInput();
 
-        // Move the camera using keyboard input.
-        camera.processKeyboard(
-            window.getNativeWindow(),
-            deltaTime
-        );
+        GLFWwindow* nativeWindow = window.getNativeWindow();
+        const bool spaceDown = glfwGetKey(nativeWindow, GLFW_KEY_SPACE) == GLFW_PRESS;
+        const bool rDown = glfwGetKey(nativeWindow, GLFW_KEY_R) == GLFW_PRESS;
+        const bool fDown = glfwGetKey(nativeWindow, GLFW_KEY_F) == GLFW_PRESS;
+        if (spaceDown && !previousSpace && cinematicMode) cinematic.togglePause();
+        if (rDown && !previousR) cinematic.restart();
+        if (fDown && !previousF) cinematicMode = !cinematicMode;
+        previousSpace=spaceDown; previousR=rDown; previousF=fDown;
+        if (!cinematicMode) camera.processKeyboard(nativeWindow, deltaTime);
 
 
         // -----------------------------------------------------
         // 8.3 CLEAR THE PREVIOUS FRAME
         // -----------------------------------------------------
 
-        window.clear();
+        const float cinematicBrightness = cinematicMode ? cinematic.brightness() : 1.0f;
+        window.clear(cinematicBrightness);
 
 
         // -----------------------------------------------------
@@ -786,8 +799,11 @@ int main()
 
         shader.setVec3(
             "lightColor",
-            lightColor
+            lightColor * cinematicBrightness
         );
+
+        shader.setFloat("ambientStrength",0.48f*cinematicBrightness);
+        shader.setFloat("specularStrength",0.18f*cinematicBrightness);
 
 
         // -----------------------------------------------------
@@ -807,7 +823,8 @@ int main()
         // 8.9 UPDATE CHARACTER ANIMATIONS
         // -----------------------------------------------------
 
-        villageScene.update(deltaTime);
+        if (cinematicMode) cinematic.update(deltaTime, villageScene, camera);
+        else villageScene.update(deltaTime);
 
 
         // -----------------------------------------------------
@@ -815,6 +832,10 @@ int main()
         // -----------------------------------------------------
 
         villageScene.drawCharacters(shader);
+
+        // Screen-space bitmap titles provide brief movie-trailer chapter cards.
+        if(cinematicMode)
+            cinematicTitles.draw(shader,cinematic.titleCard(),cinematic.titleOpacity());
 
 
         // -----------------------------------------------------

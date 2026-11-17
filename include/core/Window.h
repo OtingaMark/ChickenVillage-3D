@@ -32,7 +32,7 @@ public:
 
     void processInput();
 
-    void clear();
+    void clear(float cinematicBrightness = 1.0f);
 
     void swapBuffers();
 

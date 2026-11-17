@@ -1,0 +1,28 @@
+#ifndef CHICKEN_VILLAGE_CINEMATIC_CONTROLLER_H
+#define CHICKEN_VILLAGE_CINEMATIC_CONTROLLER_H
+
+#include "scenes/VillageScene.h"
+#include "graphics/Camera.h"
+
+class CinematicController
+{
+public:
+    static constexpr float Duration = 150.0f;
+    CinematicController();
+    void update(float deltaTime, VillageScene& scene, Camera& camera);
+    void togglePause();
+    void restart();
+    float elapsed() const { return time; }
+    bool paused() const { return isPaused; }
+    int titleCard() const;
+    float titleOpacity() const;
+    float brightness() const;
+
+private:
+    float time;
+    bool isPaused;
+    glm::vec3 cameraPosition;
+    glm::vec3 cameraTarget;
+};
+
+#endif

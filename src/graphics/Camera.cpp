@@ -136,6 +136,15 @@ void Camera::processKeyboard(
     }
 }
 
+void Camera::setPose(const glm::vec3& newPosition, const glm::vec3& target)
+{
+    position = newPosition;
+    const glm::vec3 direction = glm::normalize(target - position);
+    yaw = glm::degrees(std::atan2(direction.z, direction.x));
+    pitch = glm::degrees(std::asin(direction.y));
+    updateCameraVectors();
+}
+
 
 // =============================================================
 // PHASE 4: CAMERA VIEW AND PROJECTION

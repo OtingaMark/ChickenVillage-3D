@@ -58,6 +58,9 @@ public:
         float deltaTime
     );
 
+    // Set a cinematic camera pose while keeping the manual controls available.
+    void setPose(const glm::vec3& newPosition, const glm::vec3& target);
+
     // Return the camera view and projection matrices.
     glm::mat4 getViewMatrix() const;
 

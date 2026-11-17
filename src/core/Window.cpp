@@ -1,6 +1,7 @@
 #include <GL/glew.h>
 #include "core/Window.h"
 
+#include <algorithm>
 #include <iostream>
 
 Window::Window(
@@ -123,9 +124,12 @@ void Window::processInput()
     }
 }
 
-void Window::clear()
+void Window::clear(float cinematicBrightness)
 {
-    glClearColor(0.08f, 0.10f, 0.16f, 1.0f);
+    cinematicBrightness = std::clamp(cinematicBrightness,0.0f,1.0f);
+    glClearColor(0.08f*cinematicBrightness,
+                 0.10f*cinematicBrightness,
+                 0.16f*cinematicBrightness,1.0f);
 
     glClear(
         GL_COLOR_BUFFER_BIT |
