@@ -1,5 +1,6 @@
 #include "objects/RaceFans.h"
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
 #include <vector>
@@ -60,24 +61,32 @@ void RaceFans::draw(GLuint program,float elapsedTime) const
 {
     const GLint location=glGetUniformLocation(program,"model");
     int index=0;
-    for(int row=0;row<3;++row)
+    // Opposing stands sit outside each racing lane with a clear safety buffer.
+    for(int sideIndex=0;sideIndex<2;++sideIndex)
     {
-        const float z=-21.8f-row*0.85f;
-        const float benchHeight=0.35f+row*0.32f+0.20f;
-        for(int seat=0;seat<7;++seat)
+        const float side=sideIndex==0 ? -1.0f : 1.0f;
+        for(int row=0;row<3;++row)
         {
-            const float x=-2.25f+seat*0.75f;
-            // Staggered bounces and leans make the crowd visibly cheer in motion.
-            const float phase=elapsedTime*5.0f+index*0.7f;
-            const float sway=0.065f*std::sin(phase);
-            const float bounce=0.05f*std::abs(std::sin(phase));
-            glm::mat4 model(1.0f);
-            model=glm::translate(model,glm::vec3(x,benchHeight+bounce,z));
-            model=glm::rotate(model,sway,glm::vec3(0,0,1));
-            model=glm::scale(model,glm::vec3(0.57f));
-            glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(model));
-            fanMeshes[static_cast<size_t>(index%static_cast<int>(fanMeshes.size()))].draw();
-            ++index;
+            const float x=side*(13.8f+row*0.8f);
+            const float benchHeight=0.55f+row*0.30f;
+            for(int seat=0;seat<7;++seat)
+            {
+                const float z=-20.0f+seat*2.0f;
+                // Staggered bounces and leans make both cheering stands lively.
+                const float phase=elapsedTime*5.0f+index*0.7f;
+                const float sway=0.065f*std::sin(phase);
+                const float bounce=0.05f*std::abs(std::sin(phase));
+                glm::mat4 model(1.0f);
+                model=glm::translate(model,glm::vec3(x,benchHeight+bounce,z));
+                model=glm::rotate(model,sideIndex==0 ? glm::half_pi<float>() : -glm::half_pi<float>(),glm::vec3(0,1,0));
+                model=glm::rotate(model,sway,glm::vec3(0,0,1));
+                model=glm::scale(model,glm::vec3(0.57f));
+                glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(model));
+                // Blue supporters occupy the inner chicken side; red supporters back the duck lane.
+                const size_t teamMesh=sideIndex==0 ? 0u : 1u;
+                fanMeshes[teamMesh].draw();
+                ++index;
+            }
         }
     }
 }

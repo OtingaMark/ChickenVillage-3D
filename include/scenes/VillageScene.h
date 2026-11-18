@@ -12,6 +12,7 @@
 #include "objects/ChampionshipBoard.h"
 #include "objects/HatchingEgg.h"
 #include "objects/RaceFans.h"
+#include "objects/RaceReferee.h"
 
 #include <glm/glm.hpp>
 
@@ -42,6 +43,7 @@ private:
     ChampionshipBoard championshipBoard;
     HatchingEgg hatchingEgg;
     RaceFans raceFans;
+    RaceReferee raceReferee;
     std::vector<Tree> trees;
     float sceneTime;
 

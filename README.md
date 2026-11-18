@@ -1,6 +1,6 @@
-# Chicken Village 3D
+﻿# Chicken Village 3D
 
-An OpenGL 3.3 village scene with an automatically playing 150-second cinematic: **Chicken Village: The Little Chick — The Last Race**.
+An OpenGL 3.3 village scene with an automatically playing 150-second cinematic: **Chicken Village: The Little Chick - The Last Race**.
 
 ## Build and run
 
@@ -25,9 +25,9 @@ Character OBJ assets are copied beside the executable during the build. The appl
 
 ## Cinematic sequence
 
-The 150-second, nine-scene timeline opens a cracked two-piece egg in the coop doorway, takes the chick out along the dirt-road route, crossfades to the adult at the same position, approaches and stops in front of the board, stages the race, and finishes with a victory card and fade. The timeline uses delta time and smooth camera interpolation. Brief screen-space title cards introduce the village, competition and ending. The bundled OBJ characters are cuboid placeholders, so the renderer uses a rounded procedural bird mesh with layered feather shapes, a comb or duck bill, eyes and feet. Separate leg meshes swing in alternating phases during walking and running to keep the feet planted instead of bobbing the whole character.
+The 150-second, nine-scene timeline shows an egg rock and crack in a separate straw nest, then reveals the hatchling's head, body, wings and feet in stages as it climbs out. The chick takes its first steps, trains, grows into the adult model, meets the visiting duck at the village gate, studies the championship board, and races before a victory card and fade. The stadium and opposing team stands are held for race day. The timeline uses delta time and smooth camera interpolation. The bundled OBJ characters are cuboid placeholders, so the renderer uses procedural bird meshes with layered feather shapes, independently animated heads and wings, and alternating leg motion.
 
-The championship board is a low-poly 3D prop with a pixel-block lettering mesh, trophy, frame, ten duck-marked annual records and a winning-streak statement. Trees now have individual leaf shapes and the grass field uses denser, taller tufts. Twenty-one simple cheering bird fans sit in the race stands and sway during playback.
+The championship board is a low-poly 3D prop with a pixel-block lettering mesh, trophy, frame, ten duck-marked annual records and a winning-streak statement. Trees now have individual leaf shapes and the grass field uses denser, taller tufts. Forty-two cheering bird fans fill opposing blue and red stands and bounce during the race.
 
 ## Graphics techniques
 

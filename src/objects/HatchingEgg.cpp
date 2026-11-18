@@ -7,6 +7,45 @@
 #include <glm/gtc/constants.hpp>
 namespace
 {
+    glm::vec3 shellPoint(float theta,float phi)
+    {
+        const float radius=0.42f*std::sin(theta)*(1.0f-0.20f*std::cos(theta));
+        const glm::vec3 point(radius*std::cos(phi),0.58f*std::cos(theta),radius*std::sin(phi));
+        const glm::vec3 normal=glm::normalize(glm::vec3(point.x/0.42f,point.y/0.58f,point.z/0.42f));
+        return point+normal*0.004f;
+    }
+
+    std::vector<Mesh> createCrackSegments()
+    {
+        std::vector<Mesh> segments;
+        // Three small pips branch down from the egg's jagged equator.
+        for(float centerPhi:{4.15f,4.71f,5.27f})
+        {
+            const float seam=glm::half_pi<float>()+0.12f*std::sin(centerPhi*7.0f);
+            constexpr int pieces=7;
+            for(int piece=0;piece<pieces;++piece)
+            {
+                const float theta0=seam+0.035f+0.11f*piece;
+                const float theta1=theta0+0.115f;
+                const float phi0=centerPhi+0.035f*std::sin(piece*2.2f);
+                const float phi1=centerPhi+0.035f*std::sin((piece+1)*2.2f);
+                constexpr float halfWidth=0.010f;
+                const glm::vec3 a=shellPoint(theta0,phi0-halfWidth);
+                const glm::vec3 b=shellPoint(theta0,phi0+halfWidth);
+                const glm::vec3 c=shellPoint(theta1,phi1+halfWidth);
+                const glm::vec3 d=shellPoint(theta1,phi1-halfWidth);
+                std::vector<Vertex> vertices={
+                    {a,{0.31f,0.24f,0.13f},{0,0,-1}},
+                    {b,{0.31f,0.24f,0.13f},{0,0,-1}},
+                    {c,{0.31f,0.24f,0.13f},{0,0,-1}},
+                    {d,{0.31f,0.24f,0.13f},{0,0,-1}}
+                };
+                segments.emplace_back(vertices,std::vector<unsigned int>{0,1,2,0,2,3});
+            }
+        }
+        return segments;
+    }
+
     Mesh createNest()
     {
         std::vector<Vertex> v; std::vector<unsigned int> ix;
@@ -50,7 +89,8 @@ namespace
                 const float radius=0.42f*std::sin(theta)*(1.0f-0.20f*std::cos(theta));
                 const glm::vec3 p(radius*std::cos(phi),y,radius*std::sin(phi));
                 const glm::vec3 normal=glm::normalize(glm::vec3(p.x/0.42f,p.y/0.58f,p.z/0.42f));
-                v.push_back({p,shell,normal});
+                const float grain=0.975f+0.025f*std::sin(phi*13.0f+theta*19.0f)*std::sin(phi*7.0f-theta*11.0f);
+                v.push_back({p,shell*grain,normal});
             }
         }
         for(int r=0;r<rings;++r) for(int s=0;s<slices;++s)
@@ -62,26 +102,48 @@ namespace
     }
 }
 HatchingEgg::HatchingEgg(const glm::vec3& p)
-    :nestMesh(createNest()),lowerShell(createShell(false)),upperShell(createShell(true)),position(p),hatchProgress(0.0f){}
+    :nestMesh(createNest()),lowerShell(createShell(false)),upperShell(createShell(true)),
+     lowerCrackSegments(createCrackSegments()),position(p),hatchProgress(0.0f),crackProgress(0.0f),rockAmount(0.0f){}
 
 void HatchingEgg::setHatchProgress(float value)
 {
-    hatchProgress=std::clamp(value,0.0f,2.0f);
+    hatchProgress=std::clamp(value,0.0f,1.0f);
+}
+
+void HatchingEgg::setCrackProgress(float value)
+{
+    crackProgress=std::clamp(value,0.0f,1.0f);
+}
+
+void HatchingEgg::setRockAmount(float radians)
+{
+    rockAmount=std::clamp(radians,-0.08f,0.08f);
 }
 
 void HatchingEgg::draw(GLuint program) const
 {
-    if(hatchProgress>=1.8f) return;
     const GLint location=glGetUniformLocation(program,"model");
-    const glm::mat4 base=glm::translate(glm::mat4(1.0f),position);
-    glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(base));
+    const glm::mat4 nest=glm::translate(glm::mat4(1.0f),position);
+    glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(nest));
     nestMesh.draw();
-    // Leave both broken halves low in the straw; they slide away as the chick exits.
+    // Rock only the shell around its lower rim so the straw stays planted.
+    glm::mat4 base=glm::translate(glm::mat4(1.0f),position);
+    base=glm::translate(base,glm::vec3(0.0f,-0.52f,0.0f));
+    base=glm::rotate(base,rockAmount,glm::vec3(0.0f,0.0f,1.0f));
+    base=glm::translate(base,glm::vec3(0.0f,0.52f,0.0f));
+    // Keep the broken base in the nest as a visible hatch-day prop.
     glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(base));
     lowerShell.draw();
 
+    const size_t visibleCracks=static_cast<size_t>(std::ceil(crackProgress*lowerCrackSegments.size()));
+    for(size_t i=0;i<visibleCracks;++i)
+    {
+        glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(base));
+        lowerCrackSegments[i].draw();
+    }
+
     const float opening=std::min(hatchProgress,1.0f);
-    glm::mat4 cap=glm::translate(glm::mat4(1.0f),position);
+    glm::mat4 cap=base;
     cap=glm::translate(cap,glm::vec3(0.38f*opening,-0.06f*opening,-0.18f*opening));
     cap=glm::rotate(cap,-0.95f*opening,glm::vec3(1.0f,0.0f,0.0f));
     glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(cap));

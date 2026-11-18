@@ -5,6 +5,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,9 @@ namespace CharacterFactory
         bool duck = false,
         bool baby = false,
         std::vector<Vertex>* headVertices = nullptr,
-        std::vector<unsigned int>* headIndices = nullptr
+        std::vector<unsigned int>* headIndices = nullptr,
+        std::array<std::vector<Vertex>,2>* wingVertices = nullptr,
+        std::array<std::vector<unsigned int>,2>* wingIndices = nullptr
     );
 
     bool loadCharacter(
@@ -26,7 +29,9 @@ namespace CharacterFactory
         std::vector<unsigned int>& indices,
         glm::vec3 fallbackColour,
         std::vector<Vertex>* headVertices = nullptr,
-        std::vector<unsigned int>* headIndices = nullptr
+        std::vector<unsigned int>* headIndices = nullptr,
+        std::array<std::vector<Vertex>,2>* wingVertices = nullptr,
+        std::array<std::vector<unsigned int>,2>* wingIndices = nullptr
     );
 }
 

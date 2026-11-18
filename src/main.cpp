@@ -11,13 +11,12 @@ engine, village environment, characters, lighting and animation.
 PROGRAM STRUCTURE:
 PHASE 1: Import libraries and project components
 PHASE 2: Define the vertex and fragment shaders
-PHASE 3: Create procedural chicken geometry
-PHASE 4: Create and initialise the application
-PHASE 5: Construct the village environment
-PHASE 6: Create and position the characters
-PHASE 7: Configure lighting
-PHASE 8: Run the rendering and animation loop
-PHASE 9: Cleanly terminate the application
+PHASE 3: Create and initialise the application
+PHASE 4: Construct the village environment
+PHASE 5: Create and position the characters
+PHASE 6: Configure lighting
+PHASE 7: Run the rendering and animation loop
+PHASE 8: Cleanly terminate the application
 
 ===============================================================
 */
@@ -37,9 +36,6 @@ PHASE 9: Cleanly terminate the application
 
 // Standard C++ libraries.
 #include <iostream>
-#include <vector>
-#include <string>
-#include <cmath>
 
 // Core graphics engine.
 #include "core/Window.h"
@@ -47,8 +43,6 @@ PHASE 9: Cleanly terminate the application
 
 // Camera and model loading.
 #include "graphics/Camera.h"
-#include "graphics/ModelLoader.h"
-#include "graphics/CharacterFactory.h"
 #include "graphics/CinematicTitles.h"
 
 // Scene composition.
@@ -177,360 +171,18 @@ namespace
     )";
 
 
-    // =========================================================
-    // PHASE 3: PROCEDURAL CHARACTER GEOMETRY
-    // =========================================================
+} // End anonymous namespace
 
-    /*
-    These functions generate temporary low-poly chicken models.
-
-    This allows us to display characters even when the external
-    OBJ models from the modelling team are unavailable.
-
-    The generated model consists of:
-    - Body
-    - Head
-    - Wings
-    - Tail
-    - Comb
-    - Beak
-    - Eyes
-    - Legs
-    - Feet
-    */
-
-
-    // ---------------------------------------------------------
-    // 3.1 CREATE AN ELLIPSOID
-    // ---------------------------------------------------------
-
-    /*
-    An ellipsoid is a stretched sphere.
-
-    By changing its dimensions, we can create different
-    character body parts using the same geometry function.
-    */
-
-    void addEllipsoid(
-        std::vector<Vertex>& vertices,
-        std::vector<unsigned int>& indices,
-        glm::vec3 centre,
-        glm::vec3 dimensions,
-        glm::vec3 colour,
-        int rings = 8,
-        int sectors = 12
-    )
-    {
-        unsigned int start =
-            static_cast<unsigned int>(vertices.size());
-
-        // Generate vertices around the ellipsoid.
-        for (int i = 0; i <= rings; ++i)
-        {
-            float phi =
-                glm::pi<float>() * static_cast<float>(i) / rings;
-
-            for (int j = 0; j <= sectors; ++j)
-            {
-                float theta =
-                    2.0f * glm::pi<float>() *
-                    static_cast<float>(j) / sectors;
-
-                glm::vec3 normal(
-                    std::sin(phi) * std::cos(theta),
-                    std::cos(phi),
-                    std::sin(phi) * std::sin(theta)
-                );
-
-                glm::vec3 position =
-                    centre + normal * dimensions;
-
-                // Store position, colour and surface normal.
-                vertices.push_back({
-                    position,
-                    colour,
-                    glm::normalize(
-                        glm::vec3(
-                            normal.x / dimensions.x,
-                            normal.y / dimensions.y,
-                            normal.z / dimensions.z
-                        )
-                    )
-                });
-            }
-        }
-
-        // Connect the vertices to form triangles.
-        for (int i = 0; i < rings; ++i)
-        {
-            for (int j = 0; j < sectors; ++j)
-            {
-                unsigned int a =
-                    start + i * (sectors + 1) + j;
-
-                unsigned int b = a + sectors + 1;
-
-                indices.insert(indices.end(), {
-                    a, b, a + 1,
-                    a + 1, b, b + 1
-                });
-            }
-        }
-    }
-
-
-    // ---------------------------------------------------------
-    // 3.2 CREATE A CUBOID
-    // ---------------------------------------------------------
-
-    /*
-    Cuboids are used for parts that need a more angular shape,
-    such as the legs and feet.
-    */
-
-    void addCuboid(
-        std::vector<Vertex>& vertices,
-        std::vector<unsigned int>& indices,
-        glm::vec3 centre,
-        glm::vec3 dimensions,
-        glm::vec3 colour
-    )
-    {
-        glm::vec3 p[8];
-
-        // Generate the eight corners of the cuboid.
-        for (int i = 0; i < 8; ++i)
-        {
-            p[i] = centre + glm::vec3(
-                (i & 1) ? dimensions.x : -dimensions.x,
-                (i & 2) ? dimensions.y : -dimensions.y,
-                (i & 4) ? dimensions.z : -dimensions.z
-            );
-        }
-
-        // Define the six faces.
-        const unsigned int faces[6][4] = {
-            {0, 2, 3, 1},
-            {4, 5, 7, 6},
-            {0, 1, 5, 4},
-            {2, 6, 7, 3},
-            {0, 4, 6, 2},
-            {1, 3, 7, 5}
-        };
-
-        const glm::vec3 normals[6] = {
-            {0, 0, -1},
-            {0, 0, 1},
-            {0, -1, 0},
-            {0, 1, 0},
-            {-1, 0, 0},
-            {1, 0, 0}
-        };
-
-        // Convert each face into two triangles.
-        for (int face = 0; face < 6; ++face)
-        {
-            unsigned int base =
-                static_cast<unsigned int>(vertices.size());
-
-            for (int corner = 0; corner < 4; ++corner)
-            {
-                vertices.push_back({
-                    p[faces[face][corner]],
-                    colour,
-                    normals[face]
-                });
-            }
-
-            indices.insert(indices.end(), {
-                base, base + 1, base + 2,
-                base, base + 2, base + 3
-            });
-        }
-    }
-
-
-    // ---------------------------------------------------------
-    // 3.3 BUILD A COMPLETE CHICKEN
-    // ---------------------------------------------------------
-
-    /*
-    The chicken faces forward along the positive X direction.
-
-    Its appearance is controlled by bodyColour, allowing us
-    to generate blue, yellow and brown characters.
-    */
-
-    void createChicken(
-        std::vector<Vertex>& vertices,
-        std::vector<unsigned int>& indices,
-        glm::vec3 bodyColour
-    )
-    {
-        vertices.clear();
-        indices.clear();
-
-        glm::vec3 featherColour =
-            bodyColour * 0.78f;
-
-        glm::vec3 wingColour =
-            bodyColour * 0.88f;
-
-        glm::vec3 beakColour(1.0f, 0.48f, 0.04f);
-        glm::vec3 legColour(0.85f, 0.35f, 0.04f);
-        glm::vec3 eyeColour(0.025f, 0.018f, 0.012f);
-
-        // Main body.
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(0.0f, 0.48f, 0.0f),
-            glm::vec3(0.53f, 0.43f, 0.38f),
-            bodyColour
-        );
-
-        // Head.
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(0.35f, 0.91f, 0.0f),
-            glm::vec3(0.31f, 0.32f, 0.29f),
-            bodyColour
-        );
-
-        // Left and right wings.
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(-0.02f, 0.55f, 0.34f),
-            glm::vec3(0.34f, 0.20f, 0.10f),
-            wingColour
-        );
-
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(-0.02f, 0.55f, -0.34f),
-            glm::vec3(0.34f, 0.20f, 0.10f),
-            wingColour
-        );
-
-        // Tail feathers.
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(-0.48f, 0.75f, 0.0f),
-            glm::vec3(0.12f, 0.23f, 0.12f),
-            featherColour
-        );
-
-        // Red comb.
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(0.32f, 1.23f, 0.0f),
-            glm::vec3(0.13f, 0.12f, 0.13f),
-            glm::vec3(0.82f, 0.08f, 0.08f)
-        );
-
-        // Beak.
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(0.67f, 0.86f, 0.0f),
-            glm::vec3(0.19f, 0.09f, 0.11f),
-            beakColour
-        );
-
-        // Eyes.
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(0.48f, 1.00f, 0.255f),
-            glm::vec3(0.055f, 0.065f, 0.035f),
-            eyeColour, 6, 8
-        );
-
-        addEllipsoid(
-            vertices, indices,
-            glm::vec3(0.48f, 1.00f, -0.255f),
-            glm::vec3(0.055f, 0.065f, 0.035f),
-            eyeColour, 6, 8
-        );
-
-        // Legs.
-        addCuboid(
-            vertices, indices,
-            glm::vec3(0.02f, 0.08f, 0.17f),
-            glm::vec3(0.045f, 0.17f, 0.045f),
-            legColour
-        );
-
-        addCuboid(
-            vertices, indices,
-            glm::vec3(0.02f, 0.08f, -0.17f),
-            glm::vec3(0.045f, 0.17f, 0.045f),
-            legColour
-        );
-
-        // Feet.
-        addCuboid(
-            vertices, indices,
-            glm::vec3(0.13f, -0.08f, 0.17f),
-            glm::vec3(0.16f, 0.045f, 0.09f),
-            legColour
-        );
-
-        addCuboid(
-            vertices, indices,
-            glm::vec3(0.13f, -0.08f, -0.17f),
-            glm::vec3(0.16f, 0.045f, 0.09f),
-            legColour
-        );
-    }
-
-
-    // ---------------------------------------------------------
-    // 3.4 LOAD A CHARACTER OR GENERATE A FALLBACK
-    // ---------------------------------------------------------
-
-    /*
-    First, the program attempts to load an OBJ model.
-
-    If the file is unavailable, it generates a procedural
-    chicken using the colour supplied by the caller.
-    */
-
-    bool loadCharacter(
-        const std::string& path,
-        std::vector<Vertex>& vertices,
-        std::vector<unsigned int>& indices,
-        glm::vec3 fallbackColour
-    )
-    {
-        if (ModelLoader::LoadObj(path, vertices, indices))
-        {
-            std::cout << "Loaded model: "
-                      << path << '\n';
-
-            return true;
-        }
-
-        std::cout << "Using generated character for: "
-                  << path << '\n';
-
-        createChicken(
-            vertices,
-            indices,
-            fallbackColour
-        );
-
-        return false;
-    }
-
-} // End of helper functions
 
 
 // =============================================================
-// PHASE 4: CREATE AND INITIALISE THE APPLICATION
+// PHASE 3: CREATE AND INITIALISE THE APPLICATION
 // =============================================================
 
 int main()
 {
     // ---------------------------------------------------------
-    // 4.1 CREATE THE WINDOW
+    // 3.1 CREATE THE WINDOW
     // ---------------------------------------------------------
 
     Window window(
@@ -554,7 +206,7 @@ int main()
 
 
     // ---------------------------------------------------------
-    // 4.2 CREATE THE MAIN SHADER
+    // 3.2 CREATE THE MAIN SHADER
     // ---------------------------------------------------------
 
     Shader shader(
@@ -570,7 +222,7 @@ int main()
 
 
     // ---------------------------------------------------------
-    // 4.3 CREATE THE CAMERA
+    // 3.3 CREATE THE CAMERA
     // ---------------------------------------------------------
 
     Camera camera;
@@ -582,7 +234,7 @@ int main()
 
 
     // =========================================================
-    // PHASE 5: CONSTRUCT THE VILLAGE ENVIRONMENT
+    // PHASE 4: CONSTRUCT THE VILLAGE ENVIRONMENT
     // =========================================================
 
     /*
@@ -594,7 +246,7 @@ int main()
 
 
     // ---------------------------------------------------------
-    // 5.1 TERRAIN AND GENERAL ENVIRONMENT
+    // 4.1 TERRAIN AND GENERAL ENVIRONMENT
     // ---------------------------------------------------------
 
     VillageScene villageScene;
@@ -607,7 +259,7 @@ int main()
 
 
     // =========================================================
-    // PHASE 6: CREATE AND POSITION THE CHARACTERS
+    // PHASE 5: CREATE AND POSITION THE CHARACTERS
     // =========================================================
 
     /*
@@ -624,7 +276,7 @@ int main()
 
 
     // ---------------------------------------------------------
-    // 6.1 CHARACTER OBJECTS ARE OWNED BY THE SCENE
+    // 5.1 CHARACTER OBJECTS ARE OWNED BY THE SCENE
     // ---------------------------------------------------------
 
     // The scene class builds and owns the four main characters,
@@ -633,7 +285,7 @@ int main()
 
 
     // =========================================================
-    // PHASE 7: CONFIGURE SCENE LIGHTING
+    // PHASE 6: CONFIGURE SCENE LIGHTING
     // =========================================================
 
     /*
@@ -673,7 +325,7 @@ int main()
 
 
     // =========================================================
-    // PHASE 8: MAIN RENDERING AND ANIMATION LOOP
+    // PHASE 7: MAIN RENDERING AND ANIMATION LOOP
     // =========================================================
 
     /*
@@ -699,7 +351,7 @@ int main()
     while (!window.shouldClose())
     {
         // -----------------------------------------------------
-        // 8.1 CALCULATE FRAME TIME
+        // 7.1 CALCULATE FRAME TIME
         // -----------------------------------------------------
 
         float currentFrame =
@@ -712,7 +364,7 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.2 PROCESS USER INPUT
+        // 7.2 PROCESS USER INPUT
         // -----------------------------------------------------
 
         window.processInput();
@@ -729,7 +381,7 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.3 CLEAR THE PREVIOUS FRAME
+        // 7.3 CLEAR THE PREVIOUS FRAME
         // -----------------------------------------------------
 
         const float cinematicBrightness = cinematicMode ? cinematic.brightness() : 1.0f;
@@ -737,7 +389,7 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.4 CHECK WINDOW DIMENSIONS
+        // 7.4 CHECK WINDOW DIMENSIONS
         // -----------------------------------------------------
 
         int width = 0;
@@ -762,14 +414,14 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.5 ACTIVATE THE MAIN SHADER
+        // 7.5 ACTIVATE THE MAIN SHADER
         // -----------------------------------------------------
 
         shader.use();
 
 
         // -----------------------------------------------------
-        // 8.6 SEND CAMERA INFORMATION TO THE SHADER
+        // 7.6 SEND CAMERA INFORMATION TO THE SHADER
         // -----------------------------------------------------
 
         shader.setMat4(
@@ -789,7 +441,7 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.7 SEND LIGHTING INFORMATION TO THE SHADER
+        // 7.7 SEND LIGHTING INFORMATION TO THE SHADER
         // -----------------------------------------------------
 
         shader.setVec3(
@@ -807,7 +459,7 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.8 DRAW THE VILLAGE ENVIRONMENT
+        // 7.8 DRAW THE VILLAGE ENVIRONMENT
         // -----------------------------------------------------
 
         /*
@@ -820,7 +472,7 @@ int main()
         villageScene.drawEnvironment(sceneProgram);
 
         // -----------------------------------------------------
-        // 8.9 UPDATE CHARACTER ANIMATIONS
+        // 7.9 UPDATE CHARACTER ANIMATIONS
         // -----------------------------------------------------
 
         if (cinematicMode) cinematic.update(deltaTime, villageScene, camera);
@@ -828,7 +480,7 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.10 DRAW THE CHARACTERS
+        // 7.10 DRAW THE CHARACTERS
         // -----------------------------------------------------
 
         villageScene.drawCharacters(shader);
@@ -839,7 +491,7 @@ int main()
 
 
         // -----------------------------------------------------
-        // 8.11 DISPLAY THE COMPLETED FRAME
+        // 7.11 DISPLAY THE COMPLETED FRAME
         // -----------------------------------------------------
 
         window.swapBuffers();
@@ -849,7 +501,7 @@ int main()
 
 
     // =========================================================
-    // PHASE 9: TERMINATE THE APPLICATION
+    // PHASE 8: TERMINATE THE APPLICATION
     // =========================================================
 
     /*

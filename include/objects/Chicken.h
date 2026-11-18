@@ -8,6 +8,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -15,8 +16,12 @@
 enum class ChickenAnimation
 {
     Idle,
+    Watching,
+    Hatching,
     Walking,
-    Running
+    Running,
+    Celebrating,
+    Disappointed
 };
 
 class Chicken
@@ -27,6 +32,8 @@ private:
     std::unique_ptr<Mesh> headMesh;
     // A separate paired leg mesh lets the feet alternate in gait animation.
     std::unique_ptr<Mesh> legMesh;
+    // Independent wings flap for balance and celebration.
+    std::array<std::unique_ptr<Mesh>,2> wingMeshes;
 
     // Original position and current position.
     glm::vec3 basePosition;
@@ -41,14 +48,17 @@ private:
     // Animation information.
     ChickenAnimation animation;
     float animationTime;
-    float travelDistance;
+    float hatchPose;
+    float groundHeight;
 
 public:
     Chicken(
         const std::vector<Vertex>& vertices,
         const std::vector<unsigned int>& indices,
         const std::vector<Vertex>& headVertices = {},
-        const std::vector<unsigned int>& headIndices = {}
+        const std::vector<unsigned int>& headIndices = {},
+        const std::array<std::vector<Vertex>,2>& wingVertices = {},
+        const std::array<std::vector<unsigned int>,2>& wingIndices = {}
     );
 
     // Updates animation using elapsed frame time.
@@ -69,6 +79,11 @@ public:
     void setScale(const glm::vec3& newScale);
 
     glm::vec3 getScale() const;
+
+    // Reveal a hatchling in stages: head, body, wings, then legs.
+    void setHatchPose(float progress);
+    // Keep the support foot on the height of grass or the raised race surface.
+    void setGroundHeight(float height);
 
     // Animation controls.
     void setAnimation(ChickenAnimation newAnimation);

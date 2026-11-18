@@ -21,11 +21,14 @@ namespace
         std::vector<unsigned int> indices;
         std::vector<Vertex> headVertices;
         std::vector<unsigned int> headIndices;
+        std::array<std::vector<Vertex>,2> wingVertices;
+        std::array<std::vector<unsigned int>,2> wingIndices;
 
         CharacterFactory::loadCharacter(path, vertices, indices, fallbackColour,
-                                        &headVertices,&headIndices);
+                                        &headVertices,&headIndices,&wingVertices,&wingIndices);
 
-        auto chicken = std::make_unique<Chicken>(vertices, indices,headVertices,headIndices);
+        auto chicken = std::make_unique<Chicken>(vertices,indices,headVertices,headIndices,
+                                                 wingVertices,wingIndices);
         chicken->setPosition(position);
         chicken->setRotation(glm::vec3(0.0f, yaw, 0.0f));
         chicken->setScale(glm::vec3(scale));
@@ -127,6 +130,9 @@ void VillageScene::drawEnvironment(GLuint shaderProgram) const
     // Reveal the crowd with the starting-line coverage instead of during the hatching act.
     if(sceneTime>=126.0f)
         raceFans.draw(shaderProgram, sceneTime);
+    // The referee appears with the race setup and lowers the flag at the start.
+    if(sceneTime>=115.0f && sceneTime<149.5f)
+        raceReferee.draw(shaderProgram,sceneTime);
     championshipBoard.draw(shaderProgram);
     hatchingEgg.draw(shaderProgram);
     chickenCoop.draw(shaderProgram);
