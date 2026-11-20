@@ -103,7 +103,8 @@ namespace
 }
 HatchingEgg::HatchingEgg(const glm::vec3& p)
     :nestMesh(createNest()),lowerShell(createShell(false)),upperShell(createShell(true)),
-     lowerCrackSegments(createCrackSegments()),position(p),hatchProgress(0.0f),crackProgress(0.0f),rockAmount(0.0f){}
+     lowerCrackSegments(createCrackSegments()),position(p),hatchProgress(0.0f),crackProgress(0.0f),
+     rockAmount(0.0f),rollAngle(0.0f){}
 
 void HatchingEgg::setHatchProgress(float value)
 {
@@ -120,6 +121,11 @@ void HatchingEgg::setRockAmount(float radians)
     rockAmount=std::clamp(radians,-0.08f,0.08f);
 }
 
+void HatchingEgg::setRollAngle(float radians)
+{
+    rollAngle=std::clamp(radians,-glm::half_pi<float>(),glm::half_pi<float>());
+}
+
 void HatchingEgg::draw(GLuint program) const
 {
     const GLint location=glGetUniformLocation(program,"model");
@@ -127,7 +133,13 @@ void HatchingEgg::draw(GLuint program) const
     glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(nest));
     nestMesh.draw();
     // Rock only the shell around its lower rim so the straw stays planted.
-    glm::mat4 base=glm::translate(glm::mat4(1.0f),position);
+    // As the egg rolls, lower its center by the change in vertical radius so it
+    // stays supported by the nest instead of hovering above it.
+    const float verticalRadius=std::sqrt(0.58f*0.58f*std::cos(rollAngle)*std::cos(rollAngle)
+                                         +0.42f*0.42f*std::sin(rollAngle)*std::sin(rollAngle));
+    const float centerDrop=0.58f-verticalRadius;
+    glm::mat4 base=glm::translate(glm::mat4(1.0f),position+glm::vec3(0.0f,-centerDrop,0.0f));
+    base=glm::rotate(base,rollAngle,glm::vec3(1.0f,0.0f,0.0f));
     base=glm::translate(base,glm::vec3(0.0f,-0.52f,0.0f));
     base=glm::rotate(base,rockAmount,glm::vec3(0.0f,0.0f,1.0f));
     base=glm::translate(base,glm::vec3(0.0f,0.52f,0.0f));
@@ -144,7 +156,8 @@ void HatchingEgg::draw(GLuint program) const
 
     const float opening=std::min(hatchProgress,1.0f);
     glm::mat4 cap=base;
-    cap=glm::translate(cap,glm::vec3(0.38f*opening,-0.06f*opening,-0.18f*opening));
+    // Once on its side, the cap peels toward the same +Z opening the chick uses.
+    cap=glm::translate(cap,glm::vec3(0.0f,0.30f*opening,-0.05f*opening));
     cap=glm::rotate(cap,-0.95f*opening,glm::vec3(1.0f,0.0f,0.0f));
     glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(cap));
     upperShell.draw();

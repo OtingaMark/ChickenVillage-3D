@@ -30,8 +30,10 @@ private:
     std::unique_ptr<Mesh> mesh;
     // Head pivot is independent so the bird can peck, look around and nod.
     std::unique_ptr<Mesh> headMesh;
-    // A separate paired leg mesh lets the feet alternate in gait animation.
-    std::unique_ptr<Mesh> legMesh;
+    // Three-part leg chains give the birds visible hip, hock and foot articulation.
+    std::unique_ptr<Mesh> upperLegMesh;
+    std::unique_ptr<Mesh> lowerLegMesh;
+    std::unique_ptr<Mesh> footMesh;
     // Independent wings flap for balance and celebration.
     std::array<std::unique_ptr<Mesh>,2> wingMeshes;
 
@@ -51,6 +53,7 @@ private:
     float hatchPose;
     float groundHeight;
     float locomotionSpeed;
+    float opacity;
 
 public:
     Chicken(
@@ -83,6 +86,9 @@ public:
 
     // Reveal a hatchling in stages: head, body, wings, then legs.
     void setHatchPose(float progress);
+    // Opacity supports intentional character reveals and cinematic transitions.
+    void setOpacity(float value);
+    float getOpacity() const;
     // Keep the support foot on the height of grass or the raised race surface.
     void setGroundHeight(float height);
     // Speed controls stance duration so a planted foot moves with the ground.

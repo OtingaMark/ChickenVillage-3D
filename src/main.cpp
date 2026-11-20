@@ -121,6 +121,7 @@ namespace
     uniform float ambientStrength;
     uniform float specularStrength;
     uniform float shininess;
+    uniform float objectOpacity;
 
     void main()
     {
@@ -165,7 +166,7 @@ namespace
 
         FragColor = vec4(
             clamp(result, 0.0, 1.0),
-            1.0
+            objectOpacity
         );
     }
     )";
@@ -199,6 +200,9 @@ int main()
 
     // Enable depth testing so objects are drawn in correct order.
     glEnable(GL_DEPTH_TEST);
+    // Alpha blending supports brief character reveals and opening transitions.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
 
     // Disable face culling because some procedural meshes
     // may have triangles with inconsistent winding directions.
@@ -456,6 +460,7 @@ int main()
 
         shader.setFloat("ambientStrength",0.48f*cinematicBrightness);
         shader.setFloat("specularStrength",0.18f*cinematicBrightness);
+        shader.setFloat("objectOpacity",1.0f);
 
 
         // -----------------------------------------------------

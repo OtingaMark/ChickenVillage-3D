@@ -57,8 +57,9 @@ namespace
     float bodyRadius(const Chicken& bird)
     {
         const glm::vec3 scale=bird.getScale();
-        // The procedural torso is widest at roughly 0.57 model units.
-        return 0.62f*std::max(scale.x,std::max(scale.y,scale.z));
+        // Cover the torso, tail and the front beak so body-to-body separation is conservative.
+        // Include the forward beak and back tail in the ground-plane body envelope.
+        return 0.84f*std::max(scale.x,std::max(scale.y,scale.z));
     }
 
     void keepOutsideBox(Chicken& bird,float minX,float maxX,float minZ,float maxZ)
@@ -140,22 +141,30 @@ namespace
 
     void resolveAllCollisions(Chicken& baby,Chicken& adult,Chicken& family,Chicken& duck)
     {
-        // The chick fades out before its adult model scales in, so these two never overlap.
-        // Repeat constraints so pair separation cannot leave a bird inside a wall.
-        for(int pass=0;pass<4;++pass)
+        // The baby and adult are alternate ages of one character, never separate obstacles.
+        const bool babyActive=baby.getOpacity()>0.001f;
+        const bool adultActive=adult.getOpacity()>0.001f;
+        const bool familyActive=family.getOpacity()>0.001f;
+        const bool duckActive=duck.getOpacity()>0.001f;
+
+        Chicken* birds[]={&baby,&adult,&family,&duck};
+
+        // Alternate wall and pair constraints so animals cannot overlap after a wall correction.
+        for(int pass=0;pass<12;++pass)
         {
-            resolveWorldCollisions(baby);
-            resolveWorldCollisions(adult);
-            resolveWorldCollisions(family);
-            resolveWorldCollisions(duck);
-            separate(baby,family); separate(adult,family); separate(duck,family);
-            separate(adult,duck); separate(baby,adult); separate(baby,duck);
+            if(babyActive) resolveWorldCollisions(baby);
+            if(adultActive) resolveWorldCollisions(adult);
+            if(familyActive) resolveWorldCollisions(family);
+            if(duckActive) resolveWorldCollisions(duck);
+            const bool active[]={babyActive,adultActive,familyActive,duckActive};
+            for(int i=0;i<4;++i) for(int j=i+1;j<4;++j)
+            {
+                // Baby and adult are two age models of one bird, never two colliders.
+                if(i<2 && j<2) continue;
+                if(active[i] && active[j]) separate(*birds[i],*birds[j]);
+            }
         }
-        // Pair separation can nudge a bird after its first wall correction; finish with walls.
-        resolveWorldCollisions(baby);
-        resolveWorldCollisions(adult);
-        resolveWorldCollisions(family);
-        resolveWorldCollisions(duck);
+        // Leave the final constraint as a pair solve, so a wall clamp cannot reintroduce overlap.
     }
 
     struct Shot { float time; glm::vec3 camera; glm::vec3 target; };
@@ -188,14 +197,14 @@ namespace
     };
 
     const glm::vec3 trainingRoute[] = {
-        {-7.4f,0.0f,-6.80f}, // The first steps lead away from the egg and toward the paddock.
-        {-8.0f,0.0f,-8.10f}, {-10.0f,0.0f,-9.70f},
-        {-12.0f,0.0f,-11.40f}, {-10.0f,0.0f,-12.20f},
-        {-7.2f,0.0f,-11.0f}, {-6.5f,0.0f,-9.0f}, {-7.0f,0.0f,-8.0f}
+        {-8.0f,0.0f,-9.15f}, // Continue straight out of the egg before turning into the paddock.
+        {-8.0f,0.0f,-10.45f}, {-9.6f,0.0f,-11.50f},
+        {-11.8f,0.0f,-12.20f}, {-9.4f,0.0f,-12.70f},
+        {-7.0f,0.0f,-11.20f}, {-6.4f,0.0f,-9.50f}, {-7.0f,0.0f,-8.0f}
     };
 
     const glm::vec3 villageRoute[] = {
-        {-7.0f,0.0f,-8.0f}, // Start at the training paddock after a time-skip.
+        {-7.0f,0.0f,-8.0f}, // Continue from the final training loop after a time-skip.
         {-4.0f,0.0f,-7.0f}, {3.5f,0.0f,-6.1f}, // Approach the open gate down its center.
         { 3.5f,0.0f,-4.2f}, { 3.5f,0.0f,-2.60f},
         { 3.5f,0.0f, 2.20f}, { 3.5f,0.0f,5.00f},
@@ -229,7 +238,7 @@ void CinematicController::restart()
 int CinematicController::titleCard() const
 {
     if(time<5.0f) return 0;
-    if(time>=53.0f && time<58.0f) return 1;
+    if(time>=51.0f && time<55.0f) return 1;
     if(time>=74.0f && time<79.0f) return 5;
     if(time>=105.0f && time<109.0f) return 2;
     if(time>=122.0f && time<128.0f) return 3;
@@ -244,7 +253,7 @@ float CinematicController::titleOpacity() const
     float start=0.0f,end=5.0f;
     switch(card)
     {
-        case 1: start=53.0f; end=58.0f; break;
+        case 1: start=51.0f; end=55.0f; break;
         case 5: start=74.0f; end=79.0f; break;
         case 2: start=105.0f; end=109.0f; break;
         case 3: start=122.0f; end=128.0f; break;
@@ -256,16 +265,21 @@ float CinematicController::titleOpacity() const
 
 float CinematicController::brightness() const
 {
-    // Fade to black, hold through the hidden reposition, then reveal the starting grid.
-    float transition=1.0f;
+    // The black age cut conceals the baby/adult model change; a second cut hides race staging.
+    float ageCut=1.0f;
+    if(time>=55.0f && time<55.4f) ageCut=1.0f-ease((time-55.0f)/0.4f);
+    else if(time>=55.4f && time<55.65f) ageCut=0.0f;
+    else if(time>=55.65f && time<56.05f) ageCut=ease((time-55.65f)/0.4f);
+
+    float raceCut=1.0f;
     if(time>=109.4f && time<110.0f)
-        transition=1.0f-ease((time-109.4f)/0.6f);
+        raceCut=1.0f-ease((time-109.4f)/0.6f);
     else if(time>=110.0f && time<112.0f)
-        transition=0.0f;
+        raceCut=0.0f;
     else if(time>=112.0f && time<112.6f)
-        transition=ease((time-112.0f)/0.6f);
+        raceCut=ease((time-112.0f)/0.6f);
     const float finalFade=1.0f-ease((time-149.0f)/1.0f);
-    return transition*finalFade;
+    return ageCut*raceCut*finalFade;
 }
 
 void CinematicController::update(float deltaTime,VillageScene& scene,Camera& camera)
@@ -287,26 +301,31 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
     const float rockEnvelope=ease((t-16.0f)/5.0f)*(1.0f-ease((t-22.0f)/2.0f));
     scene.getHatchingEgg().setRockAmount(0.045f*rockEnvelope*std::sin(t*8.0f));
     scene.getHatchingEgg().setCrackProgress(ease((t-20.0f)/6.0f));
+    // The cracked egg rolls onto its side before the chick pushes through the broad opening.
+    scene.getHatchingEgg().setRollAngle(-glm::half_pi<float>()*ease((t-20.0f)/5.0f));
     const float shellOpening=ease((t-23.0f)/4.0f);
     scene.getHatchingEgg().setHatchProgress(shellOpening);
-    const float hatch=ease((t-26.0f)/13.0f);
-    const float chickReveal=ease((t-26.5f)/1.5f);
-    const float trainingProgress=std::clamp((t-42.0f)/13.0f,0.0f,1.0f);
-    const float routeProgress=std::clamp((t-55.0f)/40.0f,0.0f,1.0f);
+    const float hatch=ease((t-27.0f)/12.0f);
+    const float chickReveal=ease((t-27.0f)/1.4f);
+    const float trainingPhase=std::clamp((t-42.0f)/13.0f,0.0f,1.0f);
+    const float trainingProgress=ease(trainingPhase);
+    const float villagePhase=std::clamp((t-55.0f)/40.0f,0.0f,1.0f);
+    const float routeProgress=ease(villagePhase);
     glm::vec3 bluePosition=routePoint(routeProgress,villageRoute,std::size(villageRoute));
     float blueYaw=routeYaw(routeProgress,villageRoute,std::size(villageRoute));
-    if(t<39.0f)
+    if(t<34.0f)
     {
-        // Keep the feet at floor height; the shell opening and forward motion reveal the chick.
-        bluePosition=glm::vec3(-8.0f,0.015f+0.025f*std::sin(glm::pi<float>()*hatch),
-                               -7.20f+1.10f*ease(hatch/0.72f));
-        // The chick faces the opening and pushes toward the coop ramp.
-        blueYaw=-glm::half_pi<float>();
+        // The chick appears only after the cap opens, then pushes through the exposed end.
+        const float eggExitProgress=ease((t-27.0f)/7.0f);
+        // Keep the torso clear of the lower shell rim from its first visible frame.
+        bluePosition=glm::vec3(-8.0f,0.0f,-7.50f-0.78f*eggExitProgress);
+        blueYaw=glm::half_pi<float>();
     }
     else if(t<42.0f)
     {
-        const glm::vec3 eggExit(-8.0f,0.0f,-6.10f);
-        bluePosition=mix(eggExit,trainingRoute[0],(t-39.0f)/3.0f);
+        const glm::vec3 eggExit(-8.0f,0.0f,-8.28f);
+        // Carry the hatchling away from the shell before beginning its paddock loop.
+        bluePosition=eggExit+(trainingRoute[0]-eggExit)*std::clamp((t-34.0f)/8.0f,0.0f,1.0f);
         blueYaw=routeYaw(0.0f,trainingRoute,std::size(trainingRoute));
     }
     else if(t<55.0f)
@@ -315,30 +334,51 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
         blueYaw=routeYaw(trainingProgress,trainingRoute,std::size(trainingRoute));
     }
 
-    // Keep one blue bird model through hatching, growth and the race so it never vanishes in a model swap.
-    const float grownSize=0.55f+0.30f*ease((t-35.0f)/26.0f);
+    // The chick grows visibly through its training montage; the Months Later cut marks adulthood.
+    float chickSize=0.30f+0.12f*ease((t-26.5f)/12.5f);
+    if(t>=39.0f)
+        chickSize=0.42f+0.23f*ease((t-39.0f)/16.0f);
+    // Switch at the center of the black cut so the audience never sees two heads.
+    const float adultHandoff=t>=55.5f ? 1.0f : 0.0f;
     baby.setPosition(bluePosition);
     baby.setRotation(glm::vec3(0.0f,blueYaw,0.0f));
-    baby.setScale(glm::vec3(0.0f)); // The adult mesh below carries the same bird continuously.
+    baby.setScale(glm::vec3(chickSize*(1.0f-adultHandoff)));
+    baby.setOpacity(chickReveal*(1.0f-adultHandoff));
+    baby.setHatchPose(hatch);
 
     adult.setPosition(bluePosition);
     adult.setRotation(glm::vec3(0.0f,blueYaw,0.0f));
-    adult.setScale(glm::vec3(grownSize*chickReveal));
-    adult.setHatchPose(hatch);
-    adult.setAnimation(t<26.0f ? ChickenAnimation::Idle :
-                       (t<39.0f ? ChickenAnimation::Hatching :
-                       (t<95.0f ? ChickenAnimation::Walking : ChickenAnimation::Idle)));
-    adult.setLocomotionSpeed(1.5f);
-    if(t>=42.0f && t<55.0f)
-        adult.setLocomotionSpeed(routeLength(trainingRoute,std::size(trainingRoute))/13.0f);
+    adult.setScale(glm::vec3(0.85f*adultHandoff));
+    adult.setOpacity(adultHandoff);
+    adult.setHatchPose(1.0f);
+    const ChickenAnimation blueAnimation=t<26.0f ? ChickenAnimation::Idle :
+        (t<34.0f ? ChickenAnimation::Hatching :
+        (t<95.0f ? ChickenAnimation::Walking : ChickenAnimation::Idle));
+    adult.setAnimation(blueAnimation);
+    baby.setAnimation(blueAnimation);
+
+    // Match stride timing to each scripted segment so feet do not skate on slow moves.
+    float bluePathSpeed=0.0f;
+    if(t>=27.0f && t<34.0f)
+    {
+        const float exitPhase=std::clamp((t-27.0f)/7.0f,0.0f,1.0f);
+        bluePathSpeed=0.78f*1.5f*exitPhase*(1.0f-exitPhase)/7.0f;
+    }
+    else if(t>=34.0f && t<42.0f)
+        bluePathSpeed=glm::length(trainingRoute[0]-glm::vec3(-8.0f,0.0f,-8.28f))/8.0f;
+    else if(t>=42.0f && t<55.0f)
+        bluePathSpeed=routeLength(trainingRoute,std::size(trainingRoute))*6.0f*trainingPhase*(1.0f-trainingPhase)/13.0f;
     else if(t>=55.0f && t<95.0f)
-        adult.setLocomotionSpeed(routeLength(villageRoute,std::size(villageRoute))/40.0f);
+        bluePathSpeed=routeLength(villageRoute,std::size(villageRoute))*6.0f*villagePhase*(1.0f-villagePhase)/40.0f;
+    adult.setLocomotionSpeed(bluePathSpeed);
+    baby.setLocomotionSpeed(bluePathSpeed);
 
     // The mother follows a clear path to the nest, watches the hatch, then escorts the chick.
     const glm::vec3 motherToNest[]={{-10.5f,0,-4.5f},{-10.5f,0,-6.2f},{-10.0f,0,-7.45f}};
-    const glm::vec3 motherPaddock[]={{-10.0f,0,-7.45f},{-11.6f,0,-8.6f},{-12.0f,0,-10.1f},
-        {-10.5f,0,-11.4f},{-8.8f,0,-10.0f},{-8.2f,0,-8.0f}};
-    const glm::vec3 motherReturn[]={{-8.2f,0,-8.0f},{-11.8f,0,-8.0f},{-12.0f,0,-5.4f},
+    // Keep the mother outside the chick's training loop so their paths never cross.
+    const glm::vec3 motherPaddock[]={{-10.0f,0,-7.45f},{-12.4f,0,-7.2f},{-14.5f,0,-8.4f},
+        {-14.5f,0,-10.5f}};
+    const glm::vec3 motherReturn[]={{-14.5f,0,-10.5f},{-14.5f,0,-7.0f},{-12.0f,0,-5.4f},
         {-10.5f,0,-4.5f}};
     float motherYaw=glm::radians(-6.0f);
     if(t<18.0f) family.setPosition(glm::vec3(-10.5f,0.0f,-4.5f));
@@ -378,8 +418,8 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
     // The northbound segment at x=3.5 is the clear 2.3 m opening in the fence.
     const glm::vec3 duckArrival[]={{-45.0f,0.0f,-10.0f},{-30.0f,0.0f,-10.0f},
         {-16.0f,0.0f,-10.0f},{-7.0f,0.0f,-10.0f},{3.5f,0.0f,-10.0f},
-        {3.5f,0.0f,-6.0f},{3.5f,0.0f,-4.2f},{7.0f,0.0f,-3.3f},
-        {18.5f,0.0f,-3.3f},{18.5f,0.0f,-4.5f}};
+        {3.5f,0.0f,-6.0f},{3.5f,0.0f,-4.2f},{3.5f,0.0f,2.2f},
+        {7.0f,0.0f,2.2f},{18.5f,0.0f,2.2f},{18.5f,0.0f,-4.5f}};
     duck.setScale(glm::vec3(0.85f));
     duck.setLocomotionSpeed(routeLength(duckArrival,std::size(duckArrival))/35.0f);
     if(t<60.0f)
@@ -416,7 +456,7 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
     {
         // Walk around the sign to the two separate lanes instead of teleporting.
         const glm::vec3 blueStartRoute[]={{9.0f,0.0f,-3.3f},{7.4f,0.0f,-3.3f},
-            {7.3f,0.0f,-6.8f},{7.3f,0.0f,-9.8f},{8.8f,0.0f,-14.8f},{8.8f,0.0f,-14.0f}};
+            {7.3f,0.0f,-6.8f},{7.3f,0.0f,-9.8f},{8.6f,0.0f,-14.8f},{8.6f,0.0f,-14.0f}};
         const glm::vec3 duckStartRoute[]={{18.5f,0.0f,-4.5f},{19.0f,0.0f,-7.0f},
             {18.0f,0.0f,-9.0f},{14.0f,0.0f,-10.0f},{10.1f,0.0f,-14.8f},{10.1f,0.0f,-14.0f}};
         const float ready=std::clamp((t-110.0f)/20.0f,0.0f,1.0f);
@@ -424,8 +464,8 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
         duck.setPosition(routePoint(ready,duckStartRoute,std::size(duckStartRoute)));
         adult.setRotation(glm::vec3(0.0f,routeYaw(ready,blueStartRoute,std::size(blueStartRoute)),0.0f));
         duck.setRotation(glm::vec3(0.0f,routeYaw(ready,duckStartRoute,std::size(duckStartRoute)),0.0f));
-        adult.setGroundHeight(-0.025f);
-        duck.setGroundHeight(-0.025f);
+        adult.setGroundHeight(-0.035f);
+        duck.setGroundHeight(-0.035f);
         adult.setLocomotionSpeed(routeLength(blueStartRoute,std::size(blueStartRoute))/20.0f);
         duck.setLocomotionSpeed(routeLength(duckStartRoute,std::size(duckStartRoute))/20.0f);
         const ChickenAnimation approach=ready<1.0f ? ChickenAnimation::Walking : ChickenAnimation::Idle;
@@ -435,17 +475,18 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
     else if(t>=130.0f)
     {
         // Separate lap lengths give the inside-lane chicken a real lead, not a stalled duck.
-        adult.setGroundHeight(-0.025f);
-        duck.setGroundHeight(-0.025f);
-        const float blueRadiusX=8.8f,blueRadiusZ=4.6f;
+        adult.setGroundHeight(-0.035f);
+        duck.setGroundHeight(-0.035f);
+        // Both lanes are nested by the same 1.3 m offset, leaving room at every turn.
+        const float blueRadiusX=8.6f,blueRadiusZ=4.2f;
         const float duckRadiusX=10.1f,duckRadiusZ=5.7f;
         constexpr float blueLapSeconds=12.5f;
         constexpr float duckLapSeconds=15.0f;
         const float raceTime=t-130.0f;
-        const glm::vec3 winnerRunOff[]={{8.8f,0.0f,-14.0f},{8.5f,0.0f,-12.7f},
-            {7.2f,0.0f,-12.0f},{6.4f,0.0f,-12.0f}};
-        const glm::vec3 duckRunOff[]={{10.1f,0.0f,-14.0f},{10.7f,0.0f,-12.8f},
-            {12.0f,0.0f,-12.1f},{12.3f,0.0f,-12.1f}};
+        const glm::vec3 winnerRunOff[]={{8.6f,0.0f,-14.0f},{8.6f,0.0f,-12.8f},
+            {8.8f,0.0f,-11.4f},{7.4f,0.0f,-11.2f}};
+        const glm::vec3 duckRunOff[]={{10.1f,0.0f,-14.0f},{10.1f,0.0f,-13.2f},
+            {12.2f,0.0f,-13.2f},{12.2f,0.0f,-12.8f},{12.3f,0.0f,-11.4f}};
 
         if(raceTime<blueLapSeconds)
         {
@@ -490,12 +531,12 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
         }
         else if(raceTime<duckLapSeconds+1.5f)
         {
-            // Cross the finish first, then step beyond the outer lane and droop the wings.
+            // Keep a real walking gait while the duck clears the finish lane.
             const float exitProgress=(raceTime-duckLapSeconds)/1.5f;
             duck.setLocomotionSpeed(routeLength(duckRunOff,std::size(duckRunOff))/1.5f);
             duck.setPosition(routePoint(exitProgress,duckRunOff,std::size(duckRunOff)));
             duck.setRotation(glm::vec3(0.0f,routeYaw(exitProgress,duckRunOff,std::size(duckRunOff)),0.0f));
-            duck.setAnimation(ChickenAnimation::Disappointed);
+            duck.setAnimation(ChickenAnimation::Walking);
         }
         else
         {
@@ -515,13 +556,8 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
     cameraPosition=mix(a.camera,b.camera,portion);
     cameraTarget=mix(a.target,b.target,portion);
 
-    // Follow the same continuous path through the first steps, growth and approach.
-    if(t>=35.0f && t<55.0f)
-    {
-        cameraTarget=baby.getPosition()+glm::vec3(0,0.8f,0);
-        cameraPosition=baby.getPosition()+glm::vec3(-2.5f,3.5f,-5.5f);
-    }
-    else if(t>=55.0f && t<75.0f)
+    // Keep the hatch and size change close enough in frame to read as one character's growth.
+    if(t>=35.0f && t<75.0f)
     {
         cameraTarget=adult.getPosition()+glm::vec3(0,0.9f,0);
         cameraPosition=adult.getPosition()+glm::vec3(-2.5f,4.5f,-7.5f);

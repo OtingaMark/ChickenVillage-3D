@@ -11,6 +11,8 @@ public:
     void setHatchProgress(float value);
     void setCrackProgress(float value);
     void setRockAmount(float radians);
+    // Roll the cracked egg onto its side so the hatchling exits at ground height.
+    void setRollAngle(float radians);
     void draw(GLuint shaderProgram) const;
 private:
     Mesh nestMesh;
@@ -21,5 +23,6 @@ private:
     float hatchProgress;
     float crackProgress;
     float rockAmount;
+    float rollAngle;
 };
 #endif
