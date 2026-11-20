@@ -695,9 +695,9 @@ namespace
             );
         }
 
-        // The road route crosses through this gap instead of clipping the rails.
-        for (const auto& segment : {std::pair<float,float>{-6.0f,2.35f},
-                                    std::pair<float,float>{4.65f,6.0f}})
+        // Keep a broad opening so a full-sized bird can pass without brushing rails.
+        for (const auto& segment : {std::pair<float,float>{-6.0f,1.4f},
+                                    std::pair<float,float>{5.6f,6.0f}})
         {
             box(vertices,indices,{segment.first,0.72f,-5.0f},{segment.second,0.88f,-4.86f},wood);
             box(vertices,indices,{segment.first,0.30f,-5.0f},{segment.second,0.44f,-4.86f},wood);
@@ -985,8 +985,9 @@ namespace
         addHayBale(vertices, indices, {15.0f, 0.0f, 1.5f}, 0.85f);
 
         addFenceLine(vertices, indices, -12.0f, 12.0f, 21.5f, 1.0f);
-        addFenceLine(vertices, indices, -10.5f, -5.0f, -19.0f, 1.1f);
-        addFenceLine(vertices, indices, 6.0f, 12.0f, -19.0f, 1.1f);
+        // These barriers sit beyond the outside edge of the racing oval, not across its lanes.
+        addFenceLine(vertices, indices, -10.5f, -5.0f, -22.0f, 1.1f);
+        addFenceLine(vertices, indices, 6.0f, 12.0f, -22.0f, 1.1f);
 
         return Mesh(vertices, indices);
     }

@@ -59,7 +59,8 @@ Chicken::Chicken(
       animation(ChickenAnimation::Idle),
       animationTime(0.0f),
       hatchPose(1.0f),
-      groundHeight(-0.045f)
+      groundHeight(-0.045f),
+      locomotionSpeed(1.5f)
 {
     mesh = std::make_unique<Mesh>(vertices, indices);
     if(!headVertices.empty() && !headIndices.empty())
@@ -106,6 +107,11 @@ void Chicken::setHatchPose(float progress)
 void Chicken::setGroundHeight(float height)
 {
     groundHeight=height;
+}
+
+void Chicken::setLocomotionSpeed(float worldUnitsPerSecond)
+{
+    locomotionSpeed=std::max(0.0f,worldUnitsPerSecond);
 }
 
 void Chicken::setAnimation(ChickenAnimation newAnimation)
@@ -156,27 +162,30 @@ void Chicken::update(float deltaTime)
 
         case ChickenAnimation::Walking:
         {
-            const float stride = std::sin(animationTime * 9.0f);
-            rotation.z += 0.035f * stride;
-            rotation.x += 0.025f * std::sin(animationTime * 9.0f + 0.8f);
+            const float stride = std::sin(animationTime * 12.0f);
+            rotation.z += 0.055f * stride;
+            rotation.x += 0.035f * std::sin(animationTime * 12.0f + 0.8f);
             break;
         }
 
         case ChickenAnimation::Running:
         {
-            const float stride = std::sin(animationTime * 15.0f);
-            rotation.z += 0.065f * stride;
-            rotation.x += 0.045f * std::sin(animationTime * 15.0f + 1.2f);
+            // Side roll and chest pitch counterbalance the fast alternating stride.
+            const float stride = std::sin(animationTime * 16.5f);
+            rotation.z += 0.12f * stride;
+            rotation.x += 0.075f * std::sin(animationTime * 16.5f + 1.2f);
             break;
         }
 
         case ChickenAnimation::Celebrating:
-            rotation.z += 0.035f*std::sin(animationTime*11.0f);
+            rotation.z += 0.16f*std::sin(animationTime*10.0f);
+            rotation.x += 0.08f*std::sin(animationTime*7.0f);
             break;
 
         case ChickenAnimation::Disappointed:
-            // A lowered chest and head sell the duck's dejected finish.
-            rotation.z -= 0.07f;
+            // Recoil on crossing the line, then settle into a clear slumped pose.
+            rotation.z -= 0.14f+0.05f*std::sin(animationTime*4.0f)*std::exp(-animationTime*0.8f);
+            rotation.x += 0.06f*std::sin(animationTime*7.0f)*std::exp(-animationTime*1.2f);
             break;
     }
 }
@@ -201,24 +210,24 @@ void Chicken::draw(Shader& shader) const
     }
     else if(animation==ChickenAnimation::Walking)
     {
-        gaitFrequency=9.0f; legAmplitude=0.26f;
-        bob=0.010f*std::abs(std::sin(animationTime*gaitFrequency));
+        gaitFrequency=12.0f; legAmplitude=0.35f;
+        bob=0.015f*std::abs(std::sin(animationTime*gaitFrequency));
     }
     else if(animation==ChickenAnimation::Running)
     {
-        gaitFrequency=12.0f; legAmplitude=0.36f;
-        bob=0.018f*std::abs(std::sin(animationTime*gaitFrequency));
+        gaitFrequency=16.5f; legAmplitude=0.58f;
+        bob=0.035f*std::abs(std::sin(animationTime*gaitFrequency));
     }
     else if(animation==ChickenAnimation::Celebrating)
     {
-        gaitFrequency=11.0f; legAmplitude=0.65f;
-        jump=0.30f*std::abs(std::sin(animationTime*gaitFrequency));
-        bob=0.035f*std::abs(std::sin(animationTime*gaitFrequency*2.0f));
+        gaitFrequency=10.0f; legAmplitude=0.92f;
+        jump=0.52f*std::abs(std::sin(animationTime*gaitFrequency));
+        bob=0.055f*std::abs(std::sin(animationTime*gaitFrequency*2.0f));
     }
     else if(animation==ChickenAnimation::Disappointed)
     {
-        gaitFrequency=2.0f; legAmplitude=0.0f;
-        bob=0.0f;
+        gaitFrequency=8.0f; legAmplitude=0.24f*std::exp(-animationTime*1.4f);
+        bob=0.018f*std::abs(std::sin(animationTime*3.0f))*std::exp(-animationTime*0.7f);
     }
     else bob=0.008f*std::sin(animationTime*gaitFrequency);
 
@@ -245,6 +254,8 @@ void Chicken::draw(Shader& shader) const
         rotation.z,
         glm::vec3(0.0f, 0.0f, 1.0f)
     );
+    if(animation==ChickenAnimation::Disappointed)
+        root=glm::translate(root,glm::vec3(-0.18f*std::exp(-animationTime*2.0f),0.0f,0.0f));
 
     // Draw the body above a steady foot baseline to prevent a floating gait.
     glm::mat4 model=glm::translate(root,glm::vec3(0.0f,0.11f+jump+bob,0.0f));
@@ -257,7 +268,7 @@ void Chicken::draw(Shader& shader) const
     // A moving head pivot adds pecks and counter-balance as the body runs.
     if(headMesh && headMesh->valid())
     {
-        const float nodAmount=animation==ChickenAnimation::Running ? 0.34f :
+        const float nodAmount=animation==ChickenAnimation::Running ? 0.46f :
                               (animation==ChickenAnimation::Hatching ? 0.24f :
                               (animation==ChickenAnimation::Watching ? 0.32f :
                               (animation==ChickenAnimation::Walking ? 0.10f :
@@ -267,12 +278,14 @@ void Chicken::draw(Shader& shader) const
             : (animation==ChickenAnimation::Watching
             ? -0.38f*std::max(0.0f,std::sin(animationTime*2.8f))
             : (animation==ChickenAnimation::Disappointed
-            ? -0.22f-0.06f*std::sin(animationTime*2.0f)
+            ? -0.42f-0.10f*std::sin(animationTime*2.0f)
             : nodAmount*std::sin(animationTime*gaitFrequency*0.72f+0.65f)));
         glm::mat4 head=model;
         head=glm::translate(head,glm::vec3(0.30f,0.78f,0.0f));
         head=glm::rotate(head,nod,glm::vec3(0,0,1));
-        head=glm::rotate(head,(animation==ChickenAnimation::Running ? 0.12f : 0.035f)*std::sin(animationTime*2.3f),glm::vec3(0,1,0));
+        const float headSway=animation==ChickenAnimation::Running ? 0.18f :
+                             (animation==ChickenAnimation::Celebrating ? 0.20f : 0.035f);
+        head=glm::rotate(head,headSway*std::sin(animationTime*(animation==ChickenAnimation::Running ? gaitFrequency : 2.3f)),glm::vec3(0,1,0));
         head=glm::translate(head,glm::vec3(-0.30f,-0.78f,0.0f));
         shader.setMat4("model",head);
         headMesh->draw();
@@ -289,11 +302,11 @@ void Chicken::draw(Shader& shader) const
         else if(animation==ChickenAnimation::Hatching)
             flap=0.10f*std::sin(animationTime*4.0f);
         else if(animation==ChickenAnimation::Running)
-            flap=0.22f*std::sin(animationTime*gaitFrequency+0.6f);
+            flap=0.48f*std::sin(animationTime*gaitFrequency+0.6f);
         else if(animation==ChickenAnimation::Celebrating)
-            flap=1.10f*std::sin(animationTime*gaitFrequency);
+            flap=1.48f*std::sin(animationTime*gaitFrequency);
         else if(animation==ChickenAnimation::Disappointed)
-            flap=-0.42f+0.06f*std::sin(animationTime*1.4f);
+            flap=-0.78f+0.16f*std::sin(animationTime*3.0f)*std::exp(-animationTime*0.55f);
 
         glm::mat4 wing=model;
         wing=glm::translate(wing,glm::vec3(-0.03f,0.53f,side*0.34f));
@@ -309,24 +322,51 @@ void Chicken::draw(Shader& shader) const
         for(int sideIndex=0;sideIndex<2;++sideIndex)
         {
             const float side=sideIndex==0 ? -1.0f : 1.0f;
-            const float phase=animationTime*gaitFrequency+(sideIndex==0 ? 0.0f : glm::pi<float>());
+            const float phase=std::fmod(animationTime*gaitFrequency+(sideIndex==0 ? 0.0f : glm::pi<float>()),glm::two_pi<float>());
+            const bool travelling=animation==ChickenAnimation::Running || animation==ChickenAnimation::Walking;
+            const float stanceAngle=0.62f*glm::two_pi<float>();
             const float step=std::sin(phase);
-            const float swing=legAmplitude*step;
+            float strideOffset=0.0f;
+            float swing=legAmplitude*step;
+            float swingLift=0.0f;
+            if(travelling)
+            {
+                // During stance the foot travels backward relative to the body at
+                // exactly the bird's forward speed, preventing the skating look.
+                const float strideAmplitude=locomotionSpeed*0.62f*glm::pi<float>()/gaitFrequency;
+                if(phase<stanceAngle)
+                {
+                    const float stance=phase/stanceAngle;
+                    strideOffset=strideAmplitude*(1.0f-2.0f*stance);
+                    swing=0.035f*std::sin(phase*0.5f);
+                }
+                else
+                {
+                    const float recovery=(phase-stanceAngle)/(glm::two_pi<float>()-stanceAngle);
+                    const float eased=recovery*recovery*(3.0f-2.0f*recovery);
+                    strideOffset=strideAmplitude*(-1.0f+2.0f*eased);
+                    swing=legAmplitude*std::sin(glm::pi<float>()*recovery);
+                    swingLift=(animation==ChickenAnimation::Running ? 0.15f : 0.075f)
+                        *std::sin(glm::pi<float>()*recovery);
+                }
+            }
+            else
+            {
+                strideOffset=(animation==ChickenAnimation::Celebrating ? 0.28f :
+                    (animation==ChickenAnimation::Disappointed ? 0.14f*std::exp(-animationTime*1.4f) : 0.0f))*step;
+                swingLift=animation==ChickenAnimation::Celebrating ? 0.18f*std::max(0.0f,step) :
+                    (animation==ChickenAnimation::Disappointed ? 0.045f*std::max(0.0f,step)*std::exp(-animationTime*1.4f) : 0.0f);
+            }
             glm::mat4 leg=glm::translate(root,glm::vec3(0.0f,jump,0.0f));
             leg=glm::scale(leg,scale);
-            const float stride=animation==ChickenAnimation::Running ? 0.22f :
-                               (animation==ChickenAnimation::Walking ? 0.13f : 0.0f);
             // Solve the lowest toe point so the support foot stays on the ground
             // while the opposite foot lifts into its swing phase.
             const float lowestToeY=swing>=0.0f
                 ? -0.038f*std::sin(swing)-0.302f*std::cos(swing)
                 : 0.245f*std::sin(swing)-0.302f*std::cos(swing);
-            const float swingLift=animation==ChickenAnimation::Running
-                ? 0.085f*std::max(0.0f,step)
-                : (animation==ChickenAnimation::Walking ? 0.035f*std::max(0.0f,step) : 0.0f);
             const float groundAdjustment=(groundHeight-position.y)/std::max(scale.y,0.001f);
             const float hipHeight=-lowestToeY+swingLift+groundAdjustment;
-            leg=glm::translate(leg,glm::vec3(0.02f+stride*step,hipHeight,side*0.17f));
+            leg=glm::translate(leg,glm::vec3(0.02f+strideOffset,hipHeight,side*0.17f));
             leg=glm::rotate(leg,swing,glm::vec3(0,0,1));
             shader.setMat4("model",leg);
             legMesh->draw();

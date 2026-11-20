@@ -50,6 +50,7 @@ private:
     float animationTime;
     float hatchPose;
     float groundHeight;
+    float locomotionSpeed;
 
 public:
     Chicken(
@@ -84,6 +85,8 @@ public:
     void setHatchPose(float progress);
     // Keep the support foot on the height of grass or the raised race surface.
     void setGroundHeight(float height);
+    // Speed controls stance duration so a planted foot moves with the ground.
+    void setLocomotionSpeed(float worldUnitsPerSecond);
 
     // Animation controls.
     void setAnimation(ChickenAnimation newAnimation);
