@@ -5,6 +5,7 @@
 #include "graphics/Mesh.h"
 #include <glm/glm.hpp>
 
+// Static coop prop used as the nest shelter in the village environment.
 class ChickenCoop
 {
 public:

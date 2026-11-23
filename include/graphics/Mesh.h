@@ -7,6 +7,7 @@
 
 #include <vector>
 
+// Interleaved CPU-side vertex layout uploaded into the mesh's OpenGL buffers.
 struct Vertex
 {
     glm::vec3 position;
@@ -14,6 +15,7 @@ struct Vertex
     glm::vec3 normal{0.0f, 1.0f, 0.0f};
 };
 
+// Move-only owner of one indexed triangle mesh and its VAO/VBO/EBO resources.
 class Mesh
 {
 public:

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+// Reads OBJ geometry and converts it into the renderer's indexed Vertex layout.
 class ModelLoader {
 public:
     // ELI5: This function takes a file path (e.g., "assets/chick.obj"),

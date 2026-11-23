@@ -1,5 +1,7 @@
 #include "objects/RaceReferee.h"
 
+// Builds a procedural referee and flag, then animates the signal from elapsed scene time.
+
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>

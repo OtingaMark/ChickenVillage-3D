@@ -5,6 +5,7 @@
 #include <GL/glew.h>
 #include <glm/glm.hpp>
 
+// Compiles and owns the scene shader program and provides typed uniform setters.
 class Shader
 {
 private:

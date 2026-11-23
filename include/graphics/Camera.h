@@ -5,6 +5,7 @@
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 
+// Perspective camera supporting both manual input and authored cinematic poses.
 class Camera
 {
 private:

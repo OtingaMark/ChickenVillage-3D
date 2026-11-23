@@ -9,6 +9,8 @@ Shader::Shader(
 )
     : programID(0)
 {
+    // Compile both stages independently so a failed vertex/fragment stage can
+    // report its own source log before any program link is attempted.
     GLuint vertexShader =
         compileShader(GL_VERTEX_SHADER, vertexSource);
 
@@ -57,6 +59,7 @@ Shader::Shader(
         programID = 0;
     }
 
+    // A linked program keeps the compiled code; the temporary shader objects can go.
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 }
@@ -66,6 +69,7 @@ GLuint Shader::compileShader(
     const char* source
 )
 {
+    // OpenGL copies the shader source during compilation, then reports errors here.
     GLuint shader = glCreateShader(type);
 
     glShaderSource(shader, 1, &source, nullptr);

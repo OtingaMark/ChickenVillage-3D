@@ -11,6 +11,7 @@
 
 namespace CharacterFactory
 {
+    // Builds the procedural bird body plus optional independently animated parts.
     void createChicken(
         std::vector<Vertex>& vertices,
         std::vector<unsigned int>& indices,
@@ -23,6 +24,7 @@ namespace CharacterFactory
         std::array<std::vector<unsigned int>,2>* wingIndices = nullptr
     );
 
+    // Keeps the OBJ path-based scene interface while supplying procedural fallback birds.
     bool loadCharacter(
         const std::string& path,
         std::vector<Vertex>& vertices,

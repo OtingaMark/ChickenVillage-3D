@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 
+// Owns village props and character instances, and draws the static and animated layers.
 class VillageScene
 {
 public:

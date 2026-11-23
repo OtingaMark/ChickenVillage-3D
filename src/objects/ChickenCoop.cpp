@@ -1,6 +1,8 @@
 
 #include "objects/ChickenCoop.h"
 
+// Procedurally assembles the coop, including an open front so the nest is visible from the yard.
+
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 

@@ -140,6 +140,7 @@ void CinematicTitles::draw(Shader& shader,int card,float opacity) const
     shader.setVec3("lightColor",glm::vec3(1.0f));
     shader.setFloat("ambientStrength",0.65f);
     shader.setFloat("specularStrength",0.0f);
+    shader.setFloat("featherWetness",0.0f);
     shader.setFloat("objectOpacity",opacity);
     titleMeshes[static_cast<size_t>(card)].draw();
 

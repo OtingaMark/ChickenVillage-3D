@@ -4,6 +4,7 @@
 #include "graphics/Mesh.h"
 #include <glm/glm.hpp>
 
+// Ten-year duck championship prop placed beside the track entrance.
 class ChampionshipBoard
 {
 public:

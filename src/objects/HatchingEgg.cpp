@@ -9,6 +9,7 @@ namespace
 {
     glm::vec3 shellPoint(float theta,float phi)
     {
+        // A cosine-weighted radius makes the lower egg broader than its crown.
         const float radius=0.42f*std::sin(theta)*(1.0f-0.20f*std::cos(theta));
         const glm::vec3 point(radius*std::cos(phi),0.58f*std::cos(theta),radius*std::sin(phi));
         const glm::vec3 normal=glm::normalize(glm::vec3(point.x/0.42f,point.y/0.58f,point.z/0.42f));

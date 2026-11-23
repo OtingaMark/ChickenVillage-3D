@@ -4,6 +4,7 @@
 #include "scenes/VillageScene.h"
 #include "graphics/Camera.h"
 
+// Single source of story timing, character routes, collisions, titles and camera shots.
 class CinematicController
 {
 public:

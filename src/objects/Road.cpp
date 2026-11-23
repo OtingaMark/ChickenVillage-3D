@@ -1,5 +1,7 @@
 #include "objects/Road.h"
 
+// Defines a curved dirt path from sampled centerline points and triangulates its shoulders.
+
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 

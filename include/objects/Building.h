@@ -5,6 +5,7 @@
 
 #include <glm/glm.hpp>
 
+// Static farmhouse geometry positioned in world space by VillageScene.
 class Building
 {
 public:

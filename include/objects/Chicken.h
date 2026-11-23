@@ -17,13 +17,17 @@ enum class ChickenAnimation
 {
     Idle,
     Watching,
-    Hatching,
+    Hatching,   // Push and kick while the shell opening widens.
+    Recovering, // Rest immediately after clearing the egg.
+    Wobbling,   // Brief balance attempts before independent steps.
+    FirstSteps, // Short, low-speed gait used beside the nest.
     Walking,
     Running,
     Celebrating,
     Disappointed
 };
 
+// Procedural bird actor with separate body/head/wings and distance-driven leg IK.
 class Chicken
 {
 private:
@@ -56,6 +60,8 @@ private:
     float groundHeight;
     float locomotionSpeed;
     float opacity;
+    // 1 is freshly wet plumage; 0 is fully dried, normal feather shading.
+    float featherWetness;
 
 public:
     Chicken(
@@ -95,6 +101,8 @@ public:
     void setGroundHeight(float height);
     // Speed controls stance duration so a planted foot moves with the ground.
     void setLocomotionSpeed(float worldUnitsPerSecond);
+    // Adjusts colour, highlight and slight feather compression during drying.
+    void setFeatherWetness(float value);
 
     // Animation controls.
     void setAnimation(ChickenAnimation newAnimation);

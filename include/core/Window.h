@@ -4,6 +4,7 @@
 #include <GLFW/glfw3.h>
 #include <string>
 
+// Owns the GLFW window/context and wraps its input, clear and buffer-swap calls.
 class Window
 {
 private:

@@ -1,4 +1,6 @@
 #include "graphics/ModelLoader.h"
+
+// Uses tinyobjloader to expand OBJ faces into the renderer's indexed vertex format.
 #define TINYOBJLOADER_IMPLEMENTATION
 #include <tiny_obj_loader.h>
 #include <iostream>

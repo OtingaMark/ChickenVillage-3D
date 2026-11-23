@@ -4,6 +4,7 @@
 
 #include "graphics/Mesh.h"
 
+// Base terrain and vegetation meshes shared by every cinematic shot.
 class Environment
 {
 public:

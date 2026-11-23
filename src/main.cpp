@@ -124,6 +124,8 @@ namespace
     uniform float specularStrength;
     uniform float shininess;
     uniform float objectOpacity;
+    // Set per bird; zero leaves ordinary vertex-colour plumage unchanged.
+    uniform float featherWetness;
 
     void main()
     {
@@ -154,17 +156,22 @@ namespace
             norm
         );
 
+        // Fresh down is slightly compacted and desaturated, with a broader wet sheen.
+        vec3 wetTint = mix(vertexColor,
+                           mix(vertexColor, vec3(dot(vertexColor, vec3(0.299, 0.587, 0.114))), 0.18),
+                           featherWetness);
+        float wetShininess = mix(shininess, max(6.0, shininess * 0.48), featherWetness);
         float specularFactor = pow(
             max(dot(viewDirection, reflectionDirection), 0.0),
-            shininess
+            wetShininess
         );
 
         vec3 specular =
-            specularStrength * specularFactor * lightColor;
+            specularStrength * mix(1.0, 1.65, featherWetness) * specularFactor * lightColor;
 
         // Combine the lighting components.
         vec3 result =
-            (ambient + diffuse) * vertexColor + specular;
+            (ambient + diffuse) * wetTint * mix(1.0, 0.94, featherWetness) + specular;
 
         FragColor = vec4(
             clamp(result, 0.0, 1.0),
@@ -324,6 +331,9 @@ int main()
         0.18f
     );
 
+    // Ordinary scene meshes start dry; Chicken::draw sets this per character.
+    shader.setFloat("featherWetness",0.0f);
+
     shader.setFloat(
         "shininess",
         32.0f
@@ -482,8 +492,12 @@ int main()
         // 7.9 UPDATE CHARACTER ANIMATIONS
         // -----------------------------------------------------
 
-        if (cinematicMode) cinematic.update(deltaTime, villageScene, camera);
-        else villageScene.update(deltaTime);
+        if (cinematicMode)
+        {
+            cinematic.update(deltaTime, villageScene, camera);
+        }
+        // Manual camera mode freezes the authored scene clock too. This prevents
+        // gait phase and hatching pose from advancing while the story is paused.
 
 
         // -----------------------------------------------------

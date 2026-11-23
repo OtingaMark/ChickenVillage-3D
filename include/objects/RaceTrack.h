@@ -4,6 +4,7 @@
 
 #include "graphics/Mesh.h"
 
+// Oval dirt track and its fixed finish-line geometry.
 class RaceTrack
 {
 public:

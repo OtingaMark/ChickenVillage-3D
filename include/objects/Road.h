@@ -3,6 +3,7 @@
 
 #include "graphics/Mesh.h"
 
+// Static path mesh linking the village area to the competition grounds.
 class Road
 {
 public:

@@ -6,6 +6,7 @@
 
 #include <vector>
 
+// Owns screen-space title-card meshes selected by the cinematic timeline.
 class CinematicTitles
 {
 public:

@@ -4,6 +4,7 @@
 #include "graphics/Mesh.h"
 #include <vector>
 
+// Fixed crowd meshes animated with small time-based cheering motions.
 class RaceFans
 {
 public:

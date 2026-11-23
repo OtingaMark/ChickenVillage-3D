@@ -1,6 +1,8 @@
 
 #include "objects/Environment.h"
 
+// Generates the village ground cover, flowers and grass tufts in a shared static mesh.
+
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 

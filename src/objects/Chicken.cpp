@@ -89,7 +89,8 @@ Chicken::Chicken(
       hatchPose(1.0f),
       groundHeight(-0.045f),
       locomotionSpeed(1.5f),
-      opacity(1.0f)
+      opacity(1.0f),
+      featherWetness(0.0f)
 {
     mesh = std::make_unique<Mesh>(vertices, indices);
     if(!headVertices.empty() && !headIndices.empty())
@@ -155,10 +156,24 @@ void Chicken::setLocomotionSpeed(float worldUnitsPerSecond)
     locomotionSpeed=std::max(0.0f,worldUnitsPerSecond);
 }
 
+void Chicken::setFeatherWetness(float value)
+{
+    featherWetness=std::clamp(value,0.0f,1.0f);
+}
+
 void Chicken::setAnimation(ChickenAnimation newAnimation)
 {
     if (animation != newAnimation)
     {
+        const auto isTravelling=[](ChickenAnimation state)
+        {
+            return state==ChickenAnimation::Walking || state==ChickenAnimation::Running
+                || state==ChickenAnimation::FirstSteps;
+        };
+        // Start a clean first step when leaving a planted pose, but preserve phase
+        // when walking changes into running so the feet do not jump mid-stride.
+        if(!isTravelling(animation) && isTravelling(newAnimation))
+            gaitPhase=0.0f;
         animation = newAnimation;
 
         // Restart the animation cycle.
@@ -179,11 +194,14 @@ void Chicken::update(float deltaTime)
     animationTime += deltaTime;
 
     // Advance gait phase from route distance so cadence follows acceleration.
-    if (animation == ChickenAnimation::Walking || animation == ChickenAnimation::Running)
+    if (animation == ChickenAnimation::Walking || animation == ChickenAnimation::Running
+        || animation == ChickenAnimation::FirstSteps)
     {
         constexpr float stanceFraction = 0.32f;
         constexpr float stanceHalfStride = 0.165f;
         const float bodyScale = std::max(scale.x, 0.05f);
+        // A planted foot covers twice the half-stride during 32% of a gait cycle;
+        // converting that distance to radians keeps its world-space speed with the root.
         gaitPhase = std::fmod(gaitPhase + locomotionSpeed * glm::pi<float>() * stanceFraction
                               / (bodyScale * stanceHalfStride) * deltaTime,
                               glm::two_pi<float>());
@@ -205,6 +223,24 @@ void Chicken::update(float deltaTime)
 
         case ChickenAnimation::Hatching:
             rotation.z += 0.018f*std::sin(animationTime*5.0f);
+            break;
+
+        case ChickenAnimation::Recovering:
+            // Small, quickly fading tremors suggest the chick is tired after emerging.
+            rotation.z += 0.045f*std::sin(animationTime*8.0f)*std::exp(-animationTime*0.8f);
+            rotation.x += 0.025f*std::sin(animationTime*6.0f)*std::exp(-animationTime*0.7f);
+            break;
+
+        case ChickenAnimation::Wobbling:
+            // The wobble starts broad, then settles as the chick regains balance.
+            rotation.z += 0.11f*std::sin(animationTime*5.2f)*std::exp(-animationTime*0.55f);
+            rotation.x += 0.06f*std::sin(animationTime*4.3f+0.7f)*std::exp(-animationTime*0.5f);
+            break;
+
+        case ChickenAnimation::FirstSteps:
+            // A small forward lean and restrained bounce accompany hesitant steps.
+            rotation.x += 0.025f+0.02f*std::sin(gaitPhase);
+            rotation.z += 0.035f*std::sin(gaitPhase);
             break;
 
         case ChickenAnimation::Watching:
@@ -260,6 +296,22 @@ void Chicken::draw(Shader& shader) const
         gaitFrequency=5.0f; legAmplitude=0.24f;
         bob=0.012f*std::sin(animationTime*5.0f);
     }
+    else if(animation==ChickenAnimation::Recovering)
+    {
+        gaitFrequency=3.0f;
+        bob=0.006f*std::sin(animationTime*3.0f);
+    }
+    else if(animation==ChickenAnimation::Wobbling)
+    {
+        gaitFrequency=4.0f;
+        bob=0.008f*std::abs(std::sin(animationTime*4.0f));
+    }
+    else if(animation==ChickenAnimation::FirstSteps)
+    {
+        gaitFrequency=6.0f;
+        legAmplitude=0.16f;
+        bob=0.003f*std::abs(std::sin(gaitPhase));
+    }
     else if(animation==ChickenAnimation::Walking)
     {
         gaitFrequency=12.0f; legAmplitude=0.35f;
@@ -284,7 +336,8 @@ void Chicken::draw(Shader& shader) const
     else bob=0.008f*std::sin(animationTime*gaitFrequency);
 
     // Raise cadence with route speed and bird scale so the stance stride stays reachable.
-    const bool travelling=animation==ChickenAnimation::Running || animation==ChickenAnimation::Walking;
+    const bool travelling=animation==ChickenAnimation::Running || animation==ChickenAnimation::Walking
+        || animation==ChickenAnimation::FirstSteps;
     constexpr float stanceFraction=0.32f;
     constexpr float maximumStrideLocal=0.165f;
     if(travelling)
@@ -325,8 +378,12 @@ void Chicken::draw(Shader& shader) const
     if(blendingCharacter)
         glDepthMask(GL_FALSE);
     shader.setFloat("objectOpacity",opacity);
+    shader.setFloat("featherWetness",featherWetness);
     glm::mat4 model=glm::translate(root,glm::vec3(0.0f,0.11f+jump+bob,0.0f));
-    model=glm::scale(model,scale);
+    // Damp feather layers sit closer together; restore full height gradually as they dry.
+    glm::vec3 featheredScale=scale;
+    featheredScale.y*=1.0f-0.045f*featherWetness;
+    model=glm::scale(model,featheredScale);
 
     shader.setMat4("model", model);
     if(hatchPose>=0.12f)
@@ -368,6 +425,10 @@ void Chicken::draw(Shader& shader) const
             flap=0.10f*std::sin(animationTime*gaitFrequency+0.8f);
         else if(animation==ChickenAnimation::Hatching)
             flap=0.10f*std::sin(animationTime*4.0f);
+        else if(animation==ChickenAnimation::Recovering || animation==ChickenAnimation::Wobbling)
+            flap=0.12f*std::sin(animationTime*4.0f);
+        else if(animation==ChickenAnimation::FirstSteps)
+            flap=0.15f*std::sin(gaitPhase+0.7f);
         else if(animation==ChickenAnimation::Running)
             flap=0.48f*std::sin(animationTime*gaitFrequency+0.6f);
         else if(animation==ChickenAnimation::Celebrating)
@@ -451,9 +512,11 @@ void Chicken::draw(Shader& shader) const
             const float minReach=std::abs(upperLength-lowerLength)+0.001f;
             const float reach=std::clamp(std::sqrt(deltaX*deltaX+deltaY*deltaY),minReach,maxReach);
             const float targetDirection=std::atan2(deltaX,-deltaY);
+            // Cosine rule solves the included knee angle for two fixed-length bones.
             const float cosineKnee=std::clamp((reach*reach-upperLength*upperLength-lowerLength*lowerLength)
                 /(2.0f*upperLength*lowerLength),-1.0f,1.0f);
             const float kneeBend=std::acos(cosineKnee);
+            // The triangle's lower-bone offset converts the target direction into a hip angle.
             const float hipOffset=std::atan2(lowerLength*std::sin(kneeBend),
                 upperLength+lowerLength*std::cos(kneeBend));
             const float hipAngle=targetDirection-hipOffset;
@@ -481,6 +544,7 @@ void Chicken::draw(Shader& shader) const
 
     // Restore opaque rendering state before the next character and environment draw.
     shader.setFloat("objectOpacity",1.0f);
+    shader.setFloat("featherWetness",0.0f);
     if(blendingCharacter)
         glDepthMask(GL_TRUE);
 }

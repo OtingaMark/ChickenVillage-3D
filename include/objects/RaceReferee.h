@@ -3,6 +3,7 @@
 
 #include "graphics/Mesh.h"
 
+// Referee and signal flag staged at the starting and finish area.
 class RaceReferee
 {
 public:

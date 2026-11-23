@@ -5,6 +5,7 @@
 #include "graphics/Mesh.h"
 #include <glm/glm.hpp>
 
+// One procedural tree instance; scale and variation are fixed at construction.
 class Tree
 {
 public:

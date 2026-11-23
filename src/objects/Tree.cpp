@@ -1,6 +1,8 @@
 
 #include "objects/Tree.h"
 
+// Creates the trunk and faceted leaf clusters as one reusable static mesh.
+
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 

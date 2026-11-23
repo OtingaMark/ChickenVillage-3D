@@ -1,5 +1,7 @@
 #include "objects/Building.h"
 
+// Builds the farmhouse from colored triangle and box helpers, then draws it with one world transform.
+
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
