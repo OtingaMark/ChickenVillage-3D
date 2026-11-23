@@ -88,22 +88,22 @@ namespace
         box(v,ix,0.55f,6.94f,0.02f,0.82f,7.22f,0.32f,gold);
         box(v,ix,-0.46f,6.36f,0.02f,0.46f,6.45f,0.32f,gold);
         // Prominent engraved heading, ten readable annual entries, and record claim.
-        text(v,ix,"ANNUAL VILLAGE",-2.67f,5.22f,0.070f,cream);
-        text(v,ix,"RACE CHAMPIONSHIP",-2.92f,4.72f,0.066f,gold);
-        text(v,ix,"TEN YEARS OF DUCK DOMINATION",-3.15f,4.31f,0.038f,cream);
-        box(v,ix,-3.35f,4.48f,0.17f,3.35f,4.51f,0.20f,gold);
+        text(v,ix,"ANNUAL VILLAGE",-2.31f,5.20f,0.055f,cream);
+        text(v,ix,"RACE CHAMPIONSHIP",-2.81f,4.75f,0.052f,gold);
+        text(v,ix,"TEN YEARS OF DUCK DOMINATION",-2.61f,4.38f,0.030f,cream);
+        box(v,ix,-3.35f,4.25f,0.17f,3.35f,4.28f,0.20f,gold);
         for(int year=2017; year<=2026; ++year)
         {
-            const float y=4.23f-(year-2017)*0.31f;
-            text(v,ix,std::to_string(year),-2.88f,y,0.032f,cream);
+            const float y=3.98f-(year-2017)*0.30f;
+            text(v,ix,std::to_string(year),-2.88f,y,0.029f,cream);
             // Small gold duck crest: body, head and bill beside every champion.
             box(v,ix,-0.45f,y+0.02f,0.16f,-0.12f,y+0.12f,0.26f,gold);
             box(v,ix,-0.22f,y+0.10f,0.16f,-0.12f,y+0.20f,0.26f,gold);
             box(v,ix,-0.12f,y+0.125f,0.16f,0.02f,y+0.17f,0.26f,{0.92f,0.40f,0.10f});
-            text(v,ix,"DUCK CHAMPION",0.32f,y,0.032f,cream);
+            text(v,ix,"DUCK CHAMPION",0.32f,y,0.029f,cream);
         }
-        box(v,ix,-3.35f,0.98f,0.17f,3.35f,1.01f,0.20f,gold);
-        text(v,ix,"10 YEARS. 10 VICTORIES. THE DUCKS RULE THE TRACK!",-2.78f,0.65f,0.019f,gold);
+        box(v,ix,-3.35f,1.13f,0.17f,3.35f,1.16f,0.20f,gold);
+        text(v,ix,"10 YEARS. 10 VICTORIES. THE DUCKS RULE THE TRACK!",-1.98f,0.99f,0.014f,gold);
         return Mesh(v,ix);
     }
 }

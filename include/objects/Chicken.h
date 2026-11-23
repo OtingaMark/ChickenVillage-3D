@@ -50,6 +50,8 @@ private:
     // Animation information.
     ChickenAnimation animation;
     float animationTime;
+    // Integrates travelled distance so stance and swing stay synchronized with routes.
+    float gaitPhase;
     float hatchPose;
     float groundHeight;
     float locomotionSpeed;

@@ -7,7 +7,10 @@
 class CinematicController
 {
 public:
+    // One authoritative 150-second trailer timeline (4,500 frames at 30 FPS).
     static constexpr float Duration = 150.0f;
+    static constexpr int TargetFrameRate = 30;
+    static constexpr int TargetFrameCount = static_cast<int>(Duration) * TargetFrameRate;
     CinematicController();
     void update(float deltaTime, VillageScene& scene, Camera& camera);
     void togglePause();

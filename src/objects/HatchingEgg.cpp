@@ -156,9 +156,10 @@ void HatchingEgg::draw(GLuint program) const
 
     const float opening=std::min(hatchProgress,1.0f);
     glm::mat4 cap=base;
-    // Once on its side, the cap peels toward the same +Z opening the chick uses.
-    cap=glm::translate(cap,glm::vec3(0.0f,0.30f*opening,-0.05f*opening));
-    cap=glm::rotate(cap,-0.95f*opening,glm::vec3(1.0f,0.0f,0.0f));
+    // Roll the cap clear of the exit and lower it to the nest so it settles beside
+    // the lower shell instead of hovering above the newly hatched chick.
+    cap=glm::translate(cap,glm::vec3(0.0f,0.80f*opening,-0.25f*opening));
+    cap=glm::rotate(cap,-1.05f*opening,glm::vec3(1.0f,0.0f,0.0f));
     glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(cap));
     upperShell.draw();
 }

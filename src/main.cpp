@@ -35,6 +35,8 @@ PHASE 8: Cleanly terminate the application
 #include <glm/gtc/matrix_transform.hpp>
 
 // Standard C++ libraries.
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 
 // Core graphics engine.
@@ -448,17 +450,17 @@ int main()
         // 7.7 SEND LIGHTING INFORMATION TO THE SHADER
         // -----------------------------------------------------
 
-        shader.setVec3(
-            "lightPos",
-            lightPosition
-        );
+        // A small warm shift late in the trailer gives the hero ending a sunset feel.
+        const float lightPhase=cinematicMode
+            ? std::clamp(cinematic.elapsed()/CinematicController::Duration,0.0f,1.0f) : 0.0f;
+        const float warmBlend=0.55f*lightPhase*lightPhase*(3.0f-2.0f*lightPhase);
+        const glm::vec3 trailerLightColor=glm::mix(lightColor,glm::vec3(1.0f,0.84f,0.68f),warmBlend);
+        const float orbit=cinematic.elapsed()*0.035f;
+        const glm::vec3 trailerLightPosition=lightPosition+glm::vec3(2.0f*std::sin(orbit),0.0f,1.5f*std::cos(orbit));
+        shader.setVec3("lightPos",trailerLightPosition);
+        shader.setVec3("lightColor",trailerLightColor*cinematicBrightness);
 
-        shader.setVec3(
-            "lightColor",
-            lightColor * cinematicBrightness
-        );
-
-        shader.setFloat("ambientStrength",0.48f*cinematicBrightness);
+        shader.setFloat("ambientStrength",(0.48f-0.04f*warmBlend)*cinematicBrightness);
         shader.setFloat("specularStrength",0.18f*cinematicBrightness);
         shader.setFloat("objectOpacity",1.0f);
 
@@ -493,7 +495,6 @@ int main()
         // Screen-space bitmap titles provide brief movie-trailer chapter cards.
         if(cinematicMode)
             cinematicTitles.draw(shader,cinematic.titleCard(),cinematic.titleOpacity());
-
 
         // -----------------------------------------------------
         // 7.11 DISPLAY THE COMPLETED FRAME

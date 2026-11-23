@@ -86,7 +86,7 @@ void RaceReferee::draw(GLuint shaderProgram,float elapsedTime) const
     birdMesh.draw();
 
     // Wave the flag overhead, then lower it at the gun moment to cue the runners.
-    const float lowering=std::clamp((elapsedTime-129.4f)/0.6f,0.0f,1.0f);
+    const float lowering=std::clamp((elapsedTime-29.4f)/0.6f,0.0f,1.0f);
     const float wave=0.20f*std::sin(elapsedTime*8.0f)*(1.0f-lowering);
     glm::mat4 flag=glm::translate(bird,glm::vec3(-0.53f,1.52f-0.65f*lowering,0.02f));
     flag=glm::rotate(flag,wave,glm::vec3(0,0,1));

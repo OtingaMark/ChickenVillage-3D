@@ -1,5 +1,6 @@
 #include "graphics/CinematicTitles.h"
 
+#include <glm/gtc/matrix_transform.hpp>
 #include <array>
 #include <map>
 #include <string>
@@ -100,8 +101,8 @@ namespace
     {
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
-        const float centerY=lines.size()==2 ? 0.08f : 0.16f;
-        const float lineGap=lines.size()==4 ? 0.15f : 0.19f;
+        const float centerY=lines.size()==2 ? 0.08f : (lines.size()==3 ? 0.23f : 0.16f);
+        const float lineGap=lines.size()==4 ? 0.15f : (lines.size()==3 ? 0.18f : 0.19f);
         for(size_t i=0;i<lines.size();++i)
         {
             const float cell=i==0 ? 0.0105f : (lines.size()==4 ? 0.0044f : 0.0048f);
@@ -114,8 +115,8 @@ namespace
 
 CinematicTitles::CinematicTitles()
 {
-    titleMeshes.emplace_back(makeCard({"CHICKEN VILLAGE","A STORY OF COURAGE, GROWTH AND VICTORY"}));
-    titleMeshes.emplace_back(makeCard({"MONTHS LATER...","THE BLUE CHICK TRAINS FOR THE RACE"}));
+    titleMeshes.emplace_back(makeCard({"CHICKEN VILLAGE","A LITTLE VILLAGE.","A BIG ADVENTURE."}));
+    titleMeshes.emplace_back(makeCard({"MONTHS LATER...","THE CHICK GROWS INTO A CHAMPION"}));
     titleMeshes.emplace_back(makeCard({"TEN YEARS.","TEN CONSECUTIVE VICTORIES.","BUT THIS YEAR...","THINGS WILL BE DIFFERENT."}));
     titleMeshes.emplace_back(makeCard({"THE CHAMPIONS HAVE NEVER BEEN DEFEATED.","UNTIL NOW."}));
     titleMeshes.emplace_back(makeCard({"THE STREAK IS OVER.","A NEW CHAMPION HAS RISEN.","CHICKEN VILLAGE","THE LITTLE CHICK'S FIRST VICTORY."}));
@@ -129,14 +130,17 @@ void CinematicTitles::draw(Shader& shader,int card,float opacity) const
     const GLboolean depthWasEnabled=glIsEnabled(GL_DEPTH_TEST);
     glDisable(GL_DEPTH_TEST);
     shader.use();
-    shader.setMat4("model",glm::mat4(1.0f));
+    // A small scale-up makes each card enter with a restrained cinematic emphasis.
+    const float titleScale=0.94f+0.06f*opacity;
+    shader.setMat4("model",glm::scale(glm::mat4(1.0f),glm::vec3(titleScale)));
     shader.setMat4("view",glm::mat4(1.0f));
     shader.setMat4("projection",glm::mat4(1.0f));
     shader.setVec3("viewPos",glm::vec3(0.0f,0.0f,4.0f));
     shader.setVec3("lightPos",glm::vec3(0.0f,0.0f,4.0f));
-    shader.setVec3("lightColor",glm::vec3(opacity));
+    shader.setVec3("lightColor",glm::vec3(1.0f));
     shader.setFloat("ambientStrength",0.65f);
     shader.setFloat("specularStrength",0.0f);
+    shader.setFloat("objectOpacity",opacity);
     titleMeshes[static_cast<size_t>(card)].draw();
 
     // Restore scene-light settings before the next frame's normal 3D rendering.
@@ -144,5 +148,6 @@ void CinematicTitles::draw(Shader& shader,int card,float opacity) const
     shader.setFloat("ambientStrength",0.48f);
     shader.setFloat("specularStrength",0.18f);
     shader.setFloat("shininess",32.0f);
+    shader.setFloat("objectOpacity",1.0f);
     if(depthWasEnabled) glEnable(GL_DEPTH_TEST);
 }

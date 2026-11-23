@@ -124,14 +124,14 @@ void VillageScene::drawEnvironment(GLuint shaderProgram) const
 {
     environment.draw(shaderProgram);
     road.draw(shaderProgram);
-    // Hold the stadium back until race day; only the board and village appear earlier.
-    if(sceneTime>=115.0f)
+    // Keep the first village and hatching shots stadium-free; reveal the track near race day.
+    if(sceneTime>=27.0f)
         raceTrack.draw(shaderProgram);
-    // Reveal the crowd with the starting-line coverage instead of during the hatching act.
-    if(sceneTime>=126.0f)
+    // Let the stands fill after the track has had its own clear reveal.
+    if(sceneTime>=28.8f)
         raceFans.draw(shaderProgram, sceneTime);
-    // The referee appears with the race setup and lowers the flag at the start.
-    if(sceneTime>=115.0f && sceneTime<149.5f)
+    // Keep the referee in the scene through the finish and lower the flag at 30 seconds.
+    if(sceneTime>=28.0f && sceneTime<59.5f)
         raceReferee.draw(shaderProgram,sceneTime);
     championshipBoard.draw(shaderProgram);
     hatchingEgg.draw(shaderProgram);

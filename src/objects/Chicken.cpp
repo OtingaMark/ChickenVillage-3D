@@ -85,6 +85,7 @@ Chicken::Chicken(
       scale(1.0f),
       animation(ChickenAnimation::Idle),
       animationTime(0.0f),
+      gaitPhase(0.0f),
       hatchPose(1.0f),
       groundHeight(-0.045f),
       locomotionSpeed(1.5f),
@@ -176,6 +177,17 @@ void Chicken::update(float deltaTime)
     deltaTime = std::clamp(deltaTime, 0.0f, 0.05f);
 
     animationTime += deltaTime;
+
+    // Advance gait phase from route distance so cadence follows acceleration.
+    if (animation == ChickenAnimation::Walking || animation == ChickenAnimation::Running)
+    {
+        constexpr float stanceFraction = 0.32f;
+        constexpr float stanceHalfStride = 0.165f;
+        const float bodyScale = std::max(scale.x, 0.05f);
+        gaitPhase = std::fmod(gaitPhase + locomotionSpeed * glm::pi<float>() * stanceFraction
+                              / (bodyScale * stanceHalfStride) * deltaTime,
+                              glm::two_pi<float>());
+    }
 
     // Keep scripted path positions fixed; draw() adds the gait and joint motion.
     position = basePosition;
@@ -372,7 +384,7 @@ void Chicken::draw(Shader& shader) const
     }
 
     // Two-bone IK articulates hip and hock while the foot stays planted through stance.
-    if(hatchPose>=0.48f && upperLegMesh && lowerLegMesh && footMesh
+    if(hatchPose>=0.90f && upperLegMesh && lowerLegMesh && footMesh
        && upperLegMesh->valid() && lowerLegMesh->valid() && footMesh->valid())
     {
         constexpr float upperLength=0.18f;
@@ -381,14 +393,19 @@ void Chicken::draw(Shader& shader) const
         const float stanceAngle=stanceFraction*glm::two_pi<float>();
         const float bodyOffset=jump+bob;
         // Legs retain enough physical length on a small chick to reach the grass.
-        const float legVerticalScale=std::max(scale.y,0.62f);
+        // Hatchlings need a slightly longer shank to bridge their torso to the ground.
+        // Compute only the minimum scale needed for reach, keeping the hip anchored
+        // to the breast; the old fixed 0.62 scale made baby legs look oversized.
+        const float verticalGap=std::abs(groundHeight-position.y-0.11f-bodyOffset-0.13f*scale.y);
+        const float reachScale=verticalGap/(upperLength+lowerLength+std::abs(footLowestY));
+        const float legVerticalScale=std::max(scale.y,std::min(reachScale,0.88f));
         const float groundAdjustment=(groundHeight-position.y-0.11f-bodyOffset)/legVerticalScale;
         const float plantedFootAdjustment=groundAdjustment;
 
         for(int sideIndex=0;sideIndex<2;++sideIndex)
         {
             const float side=sideIndex==0 ? -1.0f : 1.0f;
-            const float phase=std::fmod(animationTime*gaitFrequency
+            const float phase=std::fmod((travelling ? gaitPhase : animationTime*gaitFrequency)
                 +(sideIndex==0 ? 0.0f : glm::pi<float>()),glm::two_pi<float>());
             const float step=std::sin(phase);
             float strideOffset=0.0f;

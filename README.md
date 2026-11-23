@@ -1,6 +1,6 @@
 ﻿# Chicken Village 3D
 
-An OpenGL 3.3 village scene with an automatically playing 150-second cinematic: **Chicken Village: The Little Chick - The Last Race**.
+An OpenGL 3.3 village scene with an automatically playing 150-second cinematic trailer: **Chicken Village**.
 
 ## Build and run
 
@@ -25,10 +25,12 @@ Character OBJ assets are copied beside the executable during the build. The appl
 
 ## Cinematic sequence
 
-The 150-second, nine-scene timeline shows an egg rock and crack in a separate straw nest. It rolls onto its side, opens toward the chick's exit, and reveals the chick's head, body, wings and feet in stages. The chick then walks away from the shell and grows through its training montage. A brief black cut at the “Months Later” beat switches to the adult model without overlapping heads. Its feet use route-speed-matched stance motion. The visiting duck follows the open yard gate, studies the championship board, and races before the finish reactions, victory card and fade. The stadium and opposing team stands are held for race day. The timeline uses delta time and smooth camera interpolation. The bundled OBJ characters are cuboid placeholders, so the renderer uses procedural bird meshes with layered feather shapes, independently animated heads and wings, and alternating leg motion.
+The 150-second trailer opens on the village, then spends a 20-second act on egg movement, cracking, opening, emergence and the chick's first steps. A growth montage and village exploration lead to the championship board, duck arrival and race. The last 15 seconds are reserved for the finish, celebration and title. One elapsed-time clock is mapped across the authored cinematic beats, with a target of 30 FPS (4,500 frames). Camera keyframes use smoothstep transitions. Chicken leg phase follows route speed and scaled leg chains remain attached to the torso. The bundled OBJ assets are placeholders; the renderer supplements them with procedural bird meshes, layered feather shapes and independently animated heads and wings.
 
 The championship board is a low-poly 3D prop with a pixel-block lettering mesh, trophy, frame, ten duck-marked annual records and a winning-streak statement. Trees now have individual leaf shapes and the grass field uses denser, taller tufts. Forty-two cheering bird fans fill opposing blue and red stands and bounce during the race.
 
 ## Graphics techniques
 
-The renderer uses vertex and fragment shaders, VAO/VBO/EBO-backed meshes, GLM model/view/projection transforms, a perspective camera, ambient/diffuse/specular lighting, procedural environment geometry and delta-time character motion. The cinematic controller follows waypoints on the coop ramp and road, then uses an ellipse matching the race track. The project does not implement skeletal animation, texture mapping, shadow mapping, or DDA/Bresenham/midpoint raster algorithms. No sound or music is currently included.
+The renderer uses vertex and fragment shaders, VAO/VBO/EBO-backed meshes, GLM model/view/projection transforms, a perspective camera, ambient/diffuse/specular lighting, procedural environment geometry and elapsed-time character motion. Collision handling uses deterministic bird separation and selected scene bounds rather than a general-purpose physics engine. The project does not implement skeletal animation, texture mapping, shadow mapping, an audio system, or a video encoder; the 150-second runtime is the in-app cinematic timeline, not an exported movie file. DDA/Bresenham/midpoint raster algorithms are not implemented.
+
+See [TRAILER_CODE_EXPLANATION.md](TRAILER_CODE_EXPLANATION.md) for the implementation walkthrough, timeline and known limitations.
