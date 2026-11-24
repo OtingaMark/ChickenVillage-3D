@@ -31,18 +31,21 @@ namespace
         }
     }
 
-    Mesh makeFan(glm::vec3 shirt)
+    Mesh makeFan(glm::vec3 shirt, bool duck = false)
     {
         std::vector<Vertex> v; std::vector<unsigned int> ix;
-        const glm::vec3 feather(0.91f,0.83f,0.67f),orange(0.95f,0.40f,0.06f),dark(0.06f,0.04f,0.03f);
+        const glm::vec3 feather = duck ? glm::vec3(0.25f,0.16f,0.30f) : glm::vec3(0.91f,0.83f,0.67f);
+        const glm::vec3 beak = duck ? glm::vec3(0.2f,1.0f,0.2f) : glm::vec3(0.95f,0.40f,0.06f);
+        const glm::vec3 dark(0.06f,0.04f,0.03f);
         addSphere(v,ix,{0,0.48f,0},{0.24f,0.34f,0.19f},shirt);
         addSphere(v,ix,{0,0.94f,0},{0.19f,0.20f,0.18f},feather);
-        addSphere(v,ix,{0,0.84f,0.18f},{0.12f,0.055f,0.06f},orange);
+        // A broad flattened bill makes selected spectators read as ducks from the stands.
+        addSphere(v,ix,{0,0.84f,0.18f},duck ? glm::vec3(0.16f,0.055f,0.12f) : glm::vec3(0.12f,0.055f,0.06f),beak);
         for(float side : {-1.0f,1.0f})
         {
             addSphere(v,ix,{side*0.24f,0.68f,0},{0.075f,0.29f,0.08f},feather);
             addSphere(v,ix,{side*0.082f,0.96f,0.155f},{0.025f,0.035f,0.022f},dark);
-            addSphere(v,ix,{side*0.10f,0.08f,0.04f},{0.055f,0.10f,0.055f},orange);
+            addSphere(v,ix,{side*0.10f,0.08f,0.04f},{0.055f,0.10f,0.055f},glm::vec3(0.95f,0.40f,0.06f));
         }
         // Raised tapered wings read as cheering arms from the race camera.
         addSphere(v,ix,{-0.29f,0.96f,0},{0.075f,0.25f,0.07f},feather);
@@ -53,10 +56,12 @@ namespace
 
 RaceFans::RaceFans()
 {
-    // Three feathered village-colour variants are reused for every spectator.
+    // Preserve the chicken crowd variants and add matching duck variants for selected seats.
     fanMeshes.emplace_back(makeFan({0.23f,0.48f,0.77f}));
     fanMeshes.emplace_back(makeFan({0.79f,0.28f,0.16f}));
     fanMeshes.emplace_back(makeFan({0.91f,0.69f,0.20f}));
+    fanMeshes.emplace_back(makeFan({0.23f,0.48f,0.77f}, true));
+    fanMeshes.emplace_back(makeFan({0.79f,0.28f,0.16f}, true));
 }
 
 void RaceFans::draw(GLuint program,float elapsedTime) const
@@ -85,7 +90,9 @@ void RaceFans::draw(GLuint program,float elapsedTime) const
                 model=glm::scale(model,glm::vec3(0.57f));
                 glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(model));
                 // Blue supporters occupy the inner chicken side; red supporters back the duck lane.
-                const size_t teamMesh=sideIndex==0 ? 0u : 1u;
+                // Replace twelve chicken spectators with ducks: two evenly spaced seats in each row.
+                const bool duckSpectator = seat == 1 || seat == 5;
+                const size_t teamMesh = (sideIndex == 0 ? 0u : 1u) + (duckSpectator ? 3u : 0u);
                 fanMeshes[teamMesh].draw();
                 ++index;
             }
