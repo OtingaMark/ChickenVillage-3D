@@ -10,6 +10,7 @@ public:
     explicit HatchingEgg(const glm::vec3& position);
     // Opening runs from a closed egg (0) to a displaced shell cap (1).
     void setHatchProgress(float value);
+    void setVisible(bool value);
     // Reveals crack segments in sequence from the first split toward the equator.
     void setCrackProgress(float value);
     // Applies a small angular wobble about the shell's lower-rim pivot.
@@ -27,5 +28,6 @@ private:
     float crackProgress;
     float rockAmount;
     float rollAngle;
+    bool visible;
 };
 #endif

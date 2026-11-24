@@ -105,7 +105,12 @@ namespace
 HatchingEgg::HatchingEgg(const glm::vec3& p)
     :nestMesh(createNest()),lowerShell(createShell(false)),upperShell(createShell(true)),
      lowerCrackSegments(createCrackSegments()),position(p),hatchProgress(0.0f),crackProgress(0.0f),
-     rockAmount(0.0f),rollAngle(0.0f){}
+     rockAmount(0.0f),rollAngle(0.0f),visible(true){}
+
+void HatchingEgg::setVisible(bool value)
+{
+    visible=value;
+}
 
 void HatchingEgg::setHatchProgress(float value)
 {
@@ -133,6 +138,7 @@ void HatchingEgg::draw(GLuint program) const
     const glm::mat4 nest=glm::translate(glm::mat4(1.0f),position);
     glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(nest));
     nestMesh.draw();
+    if (!visible) return;
     // Rock only the shell around its lower rim so the straw stays planted.
     // As the egg rolls, lower its center by the change in vertical radius so it
     // stays supported by the nest instead of hovering above it.

@@ -449,23 +449,23 @@ namespace
         // Two vertical support posts.
         addBox(
             vertices, indices,
-            {7.65f, 0.0f, -14.12f},
-            {7.92f, 3.35f, -13.88f},
+            {7.35f, 0.0f, -14.12f},
+            {7.62f, 3.35f, -13.88f},
             darkWood
         );
 
         addBox(
             vertices, indices,
-            {10.90f, 0.0f, -14.12f},
-            {11.17f, 3.35f, -13.88f},
+            {11.20f, 0.0f, -14.12f},
+            {11.47f, 3.35f, -13.88f},
             darkWood
         );
 
         // Main horizontal wooden beam.
         addBox(
             vertices, indices,
-            {7.65f, 3.05f, -14.18f},
-            {11.17f, 3.38f, -13.82f},
+            {7.35f, 3.05f, -14.18f},
+            {11.47f, 3.38f, -13.82f},
             wood
         );
 
@@ -476,7 +476,7 @@ namespace
         constexpr int columns = 10;
         constexpr int rows = 2;
 
-        float bannerWidth = 3.05f / columns;
+        float bannerWidth = 3.52f / columns;
         float bannerHeight = 0.65f / rows;
 
         for (int row = 0; row < rows; ++row)
@@ -488,7 +488,7 @@ namespace
                     ? white
                     : black;
 
-                float x0 = 7.95f + column * bannerWidth;
+                float x0 = 7.65f + column * bannerWidth;
                 float x1 = x0 + bannerWidth;
 
                 float y0 = 2.35f + row * bannerHeight;

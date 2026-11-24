@@ -164,8 +164,8 @@ namespace
         keepOutsideBox(bird,5.78f,6.22f,-5.0f,0.8f);
 
         // Race props and the two upright finish-gate supports are solid too.
-        keepOutsideBox(bird,7.65f,7.92f,-14.12f,-13.88f);
-        keepOutsideBox(bird,10.90f,11.17f,-14.12f,-13.88f);
+        keepOutsideBox(bird,7.35f,7.62f,-14.12f,-13.88f);
+        keepOutsideBox(bird,11.20f,11.47f,-14.12f,-13.88f);
         keepOutsideBox(bird,-5.26f,-4.74f,-13.76f,-13.24f);
         keepOutsideBox(bird,-0.26f,0.26f,-16.26f,-15.74f);
         keepOutsideBox(bird,4.74f,5.26f,-13.76f,-13.24f);
@@ -325,6 +325,9 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
     Chicken& duck=scene.getVillainDuck();
 
     // Scene 1 stays village-only; the nest begins its hatch sequence after the establishing shots.
+    // Keep the shell through the hatch, then clear it once the chick has settled
+    // beside the nest. The nest itself remains as a village prop.
+    scene.getHatchingEgg().setVisible(t < 16.4f);
     const float rock=ease((t-8.3f)/1.2f)*(1.0f-ease((t-12.0f)/0.5f));
     scene.getHatchingEgg().setRockAmount(0.045f*rock*std::sin(t*8.0f));
     scene.getHatchingEgg().setCrackProgress(ease((t-9.1f)/2.0f));
@@ -422,6 +425,7 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
     // The family hen walks to the nest, watches the hatch, then returns without crossing the chick.
     const glm::vec3 henToNest[]={{-10.5f,0,-4.5f},{-10.5f,0,-6.2f},{-10.0f,0,-7.45f}};
     const glm::vec3 henReturn[]={{-10.0f,0,-7.45f},{-10.5f,0,-6.2f},{-10.5f,0,-4.5f}};
+    const glm::vec3 henToFans[]={{-10.5f,0,-4.5f},{-12.0f,0,-8.0f},{-13.2f,0,-11.0f}};
     float henYaw=glm::radians(-6.0f);
     if(t<8.0f) family.setPosition(henToNest[0]);
     else if(t<11.0f)
@@ -437,9 +441,17 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
         family.setPosition(routePoint(p,henReturn,std::size(henReturn)));
         henYaw=routeYaw(p,henReturn,std::size(henReturn));
     }
-    else family.setPosition(henToNest[0]);
+    else if(t<26.0f) family.setPosition(henToNest[0]);
+    else
+    {
+        // Move the mother out of the coop before the race starts, then keep her
+        // beside the stands for the full race.
+        const float p=std::clamp((t-26.0f)/4.0f,0.0f,1.0f);
+        family.setPosition(routePoint(ease(p),henToFans,std::size(henToFans)));
+        henYaw=routeYaw(ease(p),henToFans,std::size(henToFans));
+    }
     family.setRotation(glm::vec3(0.0f,henYaw,0.0f));
-    family.setAnimation(((t>=8.0f && t<11.0f)||(t>=15.5f && t<18.0f))
+    family.setAnimation((t>=30.0f || (t>=8.0f && t<11.0f)||(t>=15.5f && t<18.0f))
         ? ChickenAnimation::Walking : (t>=11.0f && t<15.5f ? ChickenAnimation::Watching : ChickenAnimation::Idle));
     float familySpeed=0.0f;
     if(t>=8.0f && t<11.0f)
@@ -452,14 +464,21 @@ void CinematicController::update(float deltaTime,VillageScene& scene,Camera& cam
         const float p=std::clamp((t-15.5f)/2.5f,0.0f,1.0f);
         familySpeed=routeLength(henReturn,std::size(henReturn))*6.0f*p*(1.0f-p)/2.5f;
     }
+    else if(t>=26.0f && t<30.0f)
+    {
+        const float p=std::clamp((t-26.0f)/4.0f,0.0f,1.0f);
+        familySpeed=routeLength(henToFans,std::size(henToFans))*6.0f*p*(1.0f-p)/4.0f;
+    }
     family.setLocomotionSpeed(familySpeed);
 
     // The duck enters from the east on a visible path, then joins the outer starting lane.
     const glm::vec3 duckArrival[]={{22.0f,0,2.2f},{21.0f,0,0.8f},{19.6f,0,-1.6f},{18.5f,0,-4.5f}};
     const glm::vec3 blueStartRoute[]={{9.0f,0,-3.3f},{7.4f,0,-3.3f},{7.3f,0,-6.8f},
-        {7.3f,0,-9.8f},{8.6f,0,-14.8f},{8.6f,0,-14.0f}};
+        {7.3f,0,-9.8f},{8.5f,0,-10.8f},{8.5f,0,-13.2f},
+        {8.6f,0,-14.8f},{8.6f,0,-14.0f}};
     const glm::vec3 duckStartRoute[]={{18.5f,0,-4.5f},{19.0f,0,-7.0f},{18.0f,0,-9.0f},
-        {14.0f,0,-10.0f},{10.1f,0,-14.8f},{10.1f,0,-14.0f}};
+        {14.0f,0,-10.0f},{12.5f,0,-10.8f},{12.5f,0,-13.2f},
+        {10.1f,0,-14.8f},{10.1f,0,-14.0f}};
     const float duckReveal=ease((t-21.8f)/0.45f);
     duck.setOpacity(duckReveal);
     duck.setScale(glm::vec3(0.85f));
